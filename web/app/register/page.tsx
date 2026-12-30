@@ -1,2 +1,10 @@
-import { AccountPreview } from '../../components/preview';
-export default function Page() { return <AccountPreview register/>; }
+import { Suspense } from 'react';
+import { AccountForm } from '../../components/auth';
+
+export default function Page() {
+  return (
+    <Suspense fallback={<main className="container page">Loading…</main>}>
+      <AccountForm register />
+    </Suspense>
+  );
+}
