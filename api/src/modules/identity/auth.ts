@@ -1,5 +1,6 @@
 import { betterAuth } from 'better-auth';
 import { mongodbAdapter } from 'better-auth/adapters/mongodb';
+import { bearer, jwt } from 'better-auth/plugins';
 
 import { client, db } from '../../config/db.js';
 import { env } from '../../config/env.js';
@@ -12,12 +13,15 @@ import { env } from '../../config/env.js';
  * - `role` is server-owned (`input: false`): client-supplied roles are ignored
  *   and every registration receives `user`. Becoming a seller requires admin
  *   approval through `/api/seller-applications`.
+ * - `bearer()` and `jwt()` enable both HTTP-only session cookies and signed
+ *   JWT / Bearer tokens (`/api/auth/token`, `/api/auth/jwks`, `Authorization: Bearer ...`).
  */
 export const auth = betterAuth({
   database: mongodbAdapter(db, { client }),
   secret: env.betterAuthSecret || undefined,
   baseURL: env.betterAuthUrl,
   trustedOrigins: env.trustedOrigins,
+  plugins: [bearer(), jwt()],
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,

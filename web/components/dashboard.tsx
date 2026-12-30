@@ -742,37 +742,52 @@ export function DashboardClient({
                 </form>
               )}
 
-              <div className="dashboard-box">
-                <h3>Your listings</h3>
+              <div className="dashboard-box seller-listings-panel">
+                <div className="seller-listings-heading">
+                  <div>
+                    <h3>Your listings</h3>
+                    <p>Track the status of your submitted items.</p>
+                  </div>
+                  <span className="seller-listings-count">
+                    {myListings.length} {myListings.length === 1 ? 'listing' : 'listings'}
+                  </span>
+                </div>
                 {myListings.length === 0 ? (
-                  <p className="muted-copy">No listings created yet.</p>
+                  <p className="seller-listings-empty">No listings yet. Use New listing to get started.</p>
                 ) : (
-                  myListings.map((item) => (
-                    <div className="sample-row wrap-row" key={item._id}>
-                      <div>
+                  <ul className="seller-listings-list">
+                  {myListings.map((item) => (
+                    <li className="seller-listing-row" key={item._id}>
+                      <div className="seller-listing-details">
                         <strong>{item.title}</strong>
                         <small>
                           {item.categoryId} · {item.location} · {price(item.price)}
                         </small>
                       </div>
-                      <span className={'status-pill status-' + (item.status || 'pending')}>
-                        {item.status || 'pending'}
-                      </span>
-                      {item.status !== 'sold' && (
-                        <button
-                          disabled={busy}
-                          onClick={() =>
-                            runAction(
-                              () => api(`/api/seller/listings/${item._id}`, { method: 'DELETE' }).then(() => {}),
-                              'Listing deleted'
-                            )
-                          }
-                        >
-                          <Trash2 size={14} /> Delete
-                        </button>
-                      )}
-                    </div>
-                  ))
+                      <div className="seller-listing-actions">
+                        <span className={'status-pill status-' + (item.status || 'pending')}>
+                          {item.status || 'pending'}
+                        </span>
+                        {item.status !== 'sold' && (
+                          <button
+                            type="button"
+                            className="seller-listing-delete"
+                            aria-label={`Delete ${item.title}`}
+                            disabled={busy}
+                            onClick={() =>
+                              runAction(
+                                () => api(`/api/seller/listings/${item._id}`, { method: 'DELETE' }).then(() => {}),
+                                'Listing deleted'
+                              )
+                            }
+                          >
+                            <Trash2 size={16} aria-hidden="true" /> Delete
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                  </ul>
                 )}
               </div>
             </>

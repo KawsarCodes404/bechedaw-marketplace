@@ -48,6 +48,32 @@ export function SiteHeader() {
   const [menu, setMenu] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+  const profileButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!profileOpen) return;
+
+    function handlePointerDown(event: PointerEvent) {
+      if (event.target instanceof Node && !profileMenuRef.current?.contains(event.target)) {
+        setProfileOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setProfileOpen(false);
+        profileButtonRef.current?.focus();
+      }
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [profileOpen]);
 
   const user = session?.user;
   const rawRole = (user as { role?: unknown } | undefined)?.role;
@@ -128,12 +154,13 @@ export function SiteHeader() {
           </button>
         </form>
         {user ? (
-          <div className="profile-preview-menu">
+          <div className="profile-preview-menu" ref={profileMenuRef}>
             <button
+              ref={profileButtonRef}
               type="button"
               aria-label="Account menu"
               aria-expanded={profileOpen}
-              onClick={() => setProfileOpen(!profileOpen)}
+              onClick={() => setProfileOpen((open) => !open)}
             >
               <span>{(user.name || user.email || 'U').charAt(0).toUpperCase()}</span>
               <ChevronDown size={14} />
