@@ -1,0 +1,10 @@
+import 'dotenv/config';
+import { connectToMongoDB, getDatabase } from '../src/config/db.js';
+import { categories, seedListings } from '../src/modules/catalog/seed.js';
+await connectToMongoDB();
+const db = getDatabase();
+if (!db) throw new Error('Set MONGODB_URI before running the seed script.');
+for (const item of categories) await db.collection<{_id: string}>('categories').updateOne({ _id: item._id }, { $setOnInsert: item }, { upsert: true });
+for (const item of seedListings) await db.collection<{_id: string}>('listings').updateOne({ _id: item._id }, { $setOnInsert: item }, { upsert: true });
+console.log('Catalog seeded.');
+process.exit(0);
