@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isRole, isSellerOrAdmin } from '../src/lib/roles.js';
-import { completePayment } from '../src/modules/payments/payment.service.js';
+import { completePayment, resolveClientBaseUrl } from '../src/modules/payments/payment.service.js';
 import { env, getSslCommerzConfig } from '../src/config/env.js';
 
 test('role helpers accept only valid marketplace roles', () => {
@@ -32,4 +32,12 @@ test('completePayment rejects notifications without a validation id', async () =
   assert.equal(missing.status, 'invalid');
   const empty = await completePayment({ val_id: '' });
   assert.equal(empty.status, 'invalid');
+});
+
+test('resolveClientBaseUrl allows trusted web origins and blocks untrusted or API origins', () => {
+  assert.equal(resolveClientBaseUrl('http://localhost:3001'), 'http://localhost:3001');
+  assert.equal(resolveClientBaseUrl('http://localhost:3001/'), 'http://localhost:3001');
+  assert.equal(resolveClientBaseUrl('https://evil.example.com'), env.clientHostUrl);
+  assert.equal(resolveClientBaseUrl(env.serverHostUrl), env.clientHostUrl);
+  assert.equal(resolveClientBaseUrl(undefined), env.clientHostUrl);
 });

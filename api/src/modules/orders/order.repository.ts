@@ -60,6 +60,13 @@ export async function updateOrderStatus(
   );
 }
 
+export async function setOrderReturnOrigin(id: string, returnOrigin: string) {
+  await ordersCollection.updateOne(
+    { _id: id },
+    { $set: { returnOrigin, updatedAt: new Date().toISOString() } }
+  );
+}
+
 export default {
   createOrder,
   findOrderById,
@@ -68,4 +75,5 @@ export default {
   listOrdersBySeller,
   listAllOrders,
   updateOrderStatus,
+  setOrderReturnOrigin,
 };

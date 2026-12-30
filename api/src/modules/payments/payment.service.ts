@@ -30,9 +30,24 @@ export type InitPaymentResult =
   | { status: 'misconfigured' }
   | { status: 'provider_error'; message?: string };
 
+/**
+ * Accepts only trusted client origins (never the API server origin) so
+ * SSLCommerz redirects always return to the exact allowed web app port.
+ */
+export function resolveClientBaseUrl(candidate?: unknown): string {
+  if (typeof candidate === 'string') {
+    const normalized = candidate.trim().replace(/\/+$/, '');
+    if (normalized && normalized !== env.serverHostUrl && env.trustedOrigins.includes(normalized)) {
+      return normalized;
+    }
+  }
+  return env.clientHostUrl;
+}
+
 export async function initPayment(
   orderId: string,
-  viewer: SessionUserInfo
+  viewer: SessionUserInfo,
+  clientOrigin?: string
 ): Promise<InitPaymentResult> {
   const order = await orderRepository.findOrderById(orderId);
   if (!order) return { status: 'not_found' };
@@ -58,14 +73,19 @@ export async function initPayment(
     return { status: 'misconfigured' };
   }
 
+  const returnOrigin = resolveClientBaseUrl(clientOrigin);
+  await orderRepository.setOrderReturnOrigin(order._id, returnOrigin);
+  const encodedOrigin = encodeURIComponent(returnOrigin);
+  const encodedOrderId = encodeURIComponent(order._id);
+
   try {
     const response = await sslcz.init({
       total_amount: totalAmount,
       currency: 'BDT',
       tran_id: order.providerTransactionId,
-      success_url: `${env.serverHostUrl}/api/payments/success`,
-      fail_url: `${env.serverHostUrl}/api/payments/failure?orderId=${encodeURIComponent(order._id)}`,
-      cancel_url: `${env.serverHostUrl}/api/payments/cancel?orderId=${encodeURIComponent(order._id)}`,
+      success_url: `${env.serverHostUrl}/api/payments/success?returnOrigin=${encodedOrigin}`,
+      fail_url: `${env.serverHostUrl}/api/payments/failure?orderId=${encodedOrderId}&returnOrigin=${encodedOrigin}`,
+      cancel_url: `${env.serverHostUrl}/api/payments/cancel?orderId=${encodedOrderId}&returnOrigin=${encodedOrigin}`,
       ipn_url: `${env.serverHostUrl}/api/payments/ipn`,
       shipping_method: 'Courier',
       product_name: order.listingTitle.slice(0, 100),
@@ -105,9 +125,9 @@ export async function initPayment(
 }
 
 export type CompletePaymentResult =
-  | { status: 'confirmed'; orderId: string }
-  | { status: 'duplicate'; orderId: string }
-  | { status: 'invalid'; orderId?: string };
+  | { status: 'confirmed'; orderId: string; returnOrigin?: string }
+  | { status: 'duplicate'; orderId: string; returnOrigin?: string }
+  | { status: 'invalid'; orderId?: string; returnOrigin?: string };
 
 export async function completePayment(
   notification: Record<string, unknown>
@@ -144,9 +164,10 @@ export async function completePayment(
 
   const order = await orderRepository.findOrderByTransactionId(tranId);
   if (!order) return { status: 'invalid' };
+  const returnOrigin = resolveClientBaseUrl(order.returnOrigin);
 
   if (order.paymentStatus === 'paid' || ['paid', 'shipped', 'delivered'].includes(order.status)) {
-    return { status: 'duplicate', orderId: order._id };
+    return { status: 'duplicate', orderId: order._id, returnOrigin };
   }
 
   const reportedAmount = Number(validation.amount);
@@ -156,11 +177,11 @@ export async function completePayment(
     Math.round(reportedAmount * 100) !== Math.round(order.amount * 100) ||
     reportedCurrency !== 'BDT'
   ) {
-    return { status: 'invalid', orderId: order._id };
+    return { status: 'invalid', orderId: order._id, returnOrigin };
   }
 
   if (await paymentRepository.findPaymentByTransactionId(tranId)) {
-    return { status: 'duplicate', orderId: order._id };
+    return { status: 'duplicate', orderId: order._id, returnOrigin };
   }
 
   const session = client.startSession();
@@ -205,23 +226,32 @@ export async function completePayment(
       await catalogRepository.markListingSold(order.listingId, session);
     });
 
-    return { status: 'confirmed', orderId: order._id };
+    return { status: 'confirmed', orderId: order._id, returnOrigin };
   } catch (error) {
     if (isDuplicateKey(error)) {
-      return { status: 'duplicate', orderId: order._id };
+      return { status: 'duplicate', orderId: order._id, returnOrigin };
     }
     console.error('Payment transaction failed:', error instanceof Error ? error.message : error);
-    return { status: 'invalid', orderId: order._id };
+    return { status: 'invalid', orderId: order._id, returnOrigin };
   } finally {
     await session.endSession();
   }
 }
 
-export async function markPaymentFailed(orderId?: string) {
-  if (!orderId) return;
+export async function markPaymentFailed(orderId?: string): Promise<string | undefined> {
+  if (!orderId) return undefined;
   const order = await orderRepository.findOrderById(orderId);
-  if (!order || order.paymentStatus === 'paid') return;
-  await orderRepository.updateOrderStatus(orderId, { paymentStatus: 'failed' }, 'pending');
+  if (!order) return undefined;
+  if (order.paymentStatus !== 'paid') {
+    await orderRepository.updateOrderStatus(orderId, { paymentStatus: 'failed' }, 'pending');
+  }
+  return order.returnOrigin || undefined;
+}
+
+export async function getOrderReturnOrigin(orderId?: string): Promise<string | undefined> {
+  if (!orderId) return undefined;
+  const order = await orderRepository.findOrderById(orderId);
+  return order?.returnOrigin || undefined;
 }
 
 export async function getAllPayments() {
@@ -229,8 +259,10 @@ export async function getAllPayments() {
 }
 
 export default {
+  resolveClientBaseUrl,
   initPayment,
   completePayment,
   markPaymentFailed,
+  getOrderReturnOrigin,
   getAllPayments,
 };

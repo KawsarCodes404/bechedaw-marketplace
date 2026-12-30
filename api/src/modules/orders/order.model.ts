@@ -23,6 +23,7 @@ export interface Order {
   status: OrderStatus;
   paymentStatus: PaymentStatus;
   paymentValidationId: string | null;
+  returnOrigin?: string | null;
   paidAt: string | null;
   shippedAt: string | null;
   deliveredAt: string | null;
