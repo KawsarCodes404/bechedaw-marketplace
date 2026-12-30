@@ -17,8 +17,10 @@ test('role helpers accept only valid marketplace roles', () => {
   assert.equal(isSellerOrAdmin('user'), false);
 });
 
-test('runtime config targets the bachedaw database and exposes sslcommerz config', () => {
+test('runtime config targets the bachedaw database and trusts local dev origins', () => {
   assert.equal(env.mongo_database, 'bachedaw');
+  assert.ok(env.trustedOrigins.includes('http://localhost:3000'));
+  assert.ok(env.trustedOrigins.includes('http://localhost:3001'));
   const ssl = getSslCommerzConfig();
   assert.equal(typeof ssl.storeId, 'string');
   assert.equal(typeof ssl.storePass, 'string');

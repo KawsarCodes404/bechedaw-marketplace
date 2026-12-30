@@ -26,7 +26,7 @@ const app: Express = express();
 // CORS configured for credentials so Better Auth session cookies work across dev hosts.
 app.use((req, res, next) => {
   const origin = req.headers.origin;
-  const allowedOrigins = new Set([env.clientHostUrl, env.betterAuthUrl]);
+  const allowedOrigins = new Set(env.trustedOrigins);
   if (origin && allowedOrigins.has(origin)) {
     res.header('Access-Control-Allow-Origin', origin);
     res.header('Access-Control-Allow-Credentials', 'true');

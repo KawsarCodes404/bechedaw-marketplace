@@ -17,7 +17,7 @@ export const auth = betterAuth({
   database: mongodbAdapter(db, { client }),
   secret: env.betterAuthSecret || undefined,
   baseURL: env.betterAuthUrl,
-  trustedOrigins: Array.from(new Set([env.clientHostUrl, env.betterAuthUrl, env.serverHostUrl])),
+  trustedOrigins: env.trustedOrigins,
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,
