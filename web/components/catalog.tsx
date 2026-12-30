@@ -2,10 +2,11 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowRight, ArrowUpRight, Armchair, BookOpen, Bike, Headphones, Shirt, LampDesk, Search, SlidersHorizontal, MapPin, ShieldCheck, PackageCheck, Wallet, Star, UserRound, ShoppingBag, CircleCheck, Sparkles, ChevronLeft, ChevronRight, Heart } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Armchair, BookOpen, Bike, Headphones, Shirt, LampDesk, Search, SlidersHorizontal, MapPin, ShieldCheck, PackageCheck, Wallet, Star, UserRound, ShoppingBag, CircleCheck, Sparkles, ChevronLeft, ChevronRight, Heart, Flag } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useWishlist } from '../lib/wishlist';
-import { api, price, conditionLabel, type Listing, type Category, type Catalog } from '../lib/api';
+import { authClient } from '../lib/auth-client';
+import { api, price, conditionLabel, type Listing, type Category, type Catalog, type Review } from '../lib/api';
 import { Location } from './site';
 const icons: Record<string, typeof Headphones> = { electronics: Headphones, furniture: Armchair, fashion: Shirt, books: BookOpen, home: LampDesk, vehicles: Bike };
 export function CategoryStrip({ categories }: {categories: Category[]}) {
@@ -81,12 +82,37 @@ export function Browse() {
     </section></div></main>;
 }
 export function Detail({id}: {id: string}) {
+  const { data: session } = authClient.useSession();
   const [item,setItem] = useState<Listing | null>(null);
+  const [reviews,setReviews] = useState<Review[]>([]);
   const [error,setError] = useState('');
+  const [reportOpen,setReportOpen] = useState(false);
+  const [reportReason,setReportReason] = useState('Misleading description');
+  const [reportDetails,setReportDetails] = useState('');
+  const [reportBusy,setReportBusy] = useState(false);
   const {ids,toggle} = useWishlist();
-  useEffect(() => {api<Listing>('/api/listings/' + encodeURIComponent(id)).then(setItem).catch(() => setError('This listing could not be found.'));}, [id]);
+  useEffect(() => {
+    api<Listing>('/api/listings/' + encodeURIComponent(id)).then(setItem).catch(() => setError('This listing could not be found.'));
+    api<{data: Review[]}>('/api/listings/' + encodeURIComponent(id) + '/reviews').then(res => setReviews(res.data || [])).catch(() => {});
+  }, [id]);
+  async function submitReport(e: React.FormEvent) {
+    e.preventDefault();
+    setReportBusy(true);
+    try {
+      await api('/api/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listingId: id, reason: reportReason, details: reportDetails.trim() }) });
+      setReportOpen(false);
+      setReportDetails('');
+      window.dispatchEvent(new CustomEvent('bechedaw-toast', { detail: 'Report submitted for admin review' }));
+    } catch (cause) {
+      window.dispatchEvent(new CustomEvent('bechedaw-toast', { detail: cause instanceof Error ? cause.message : 'Unable to submit report' }));
+    } finally { setReportBusy(false); }
+  }
   return <main className="container page"><Link href="/browse" className="text-link"><ChevronLeft size={17}/> Back to listings</Link>
-    {error ? <div className="empty">{error}</div> : !item ? <Skeletons/> : <div className="detail"><div className="detail-photo"><img src={item.images[0]} alt={item.title}/></div><div className="detail-copy"><span className="detail-category">{item.categoryId} · {conditionLabel(item.condition)}</span><h1>{item.title}</h1><strong className="detail-price">{price(item.price)}</strong><div className="detail-meta"><span><MapPin size={16}/> {item.location}</span><span>{item.views} views</span></div><h2>About this item</h2><p>{item.description}</p><div className="seller-line"><ShieldCheck size={21}/> Seller · {item.sellerName}</div><div className="detail-actions"><Link href={'/checkout/' + item._id} className="button primary">Buy now <ArrowRight size={16}/></Link><button className="button outline" onClick={() => toggle(item._id)}><Heart size={16}/> {ids.includes(item._id) ? 'Saved' : 'Wishlist'}</button></div></div></div>}
+    {error ? <div className="empty">{error}</div> : !item ? <Skeletons/> : <><div className="detail"><div className="detail-photo"><img src={item.images[0]} alt={item.title}/></div><div className="detail-copy"><span className="detail-category">{item.categoryId} · {conditionLabel(item.condition)}</span><h1>{item.title}</h1><strong className="detail-price">{price(item.price)}</strong><div className="detail-meta"><span><MapPin size={16}/> {item.location}</span><span>{item.views} views</span></div><h2>About this item</h2><p>{item.description}</p><div className="seller-line"><ShieldCheck size={21}/> Seller · {item.sellerName}</div><div className="detail-actions"><Link href={'/checkout/' + item._id} className="button primary">Buy now <ArrowRight size={16}/></Link><button className="button outline" onClick={() => toggle(item._id)}><Heart size={16}/> {ids.includes(item._id) ? 'Saved' : 'Wishlist'}</button></div>
+    {session?.user && <button type="button" className="report-link" onClick={() => setReportOpen(v => !v)}><Flag size={14}/> {reportOpen ? 'Cancel report' : 'Report listing'}</button>}
+    {reportOpen && <form className="report-form" onSubmit={submitReport}><label>Reason<select value={reportReason} onChange={e => setReportReason(e.target.value)}><option>Misleading description</option><option>Suspicious pricing</option><option>Prohibited item</option><option>Other</option></select></label><label>Details<textarea rows={2} value={reportDetails} onChange={e => setReportDetails(e.target.value)} placeholder="Add brief context for moderators"/></label><button className="button outline" disabled={reportBusy}>{reportBusy ? 'Sending…' : 'Submit report'}</button></form>}
+    </div></div>
+    <section className="dashboard-box detail-reviews"><h2>Buyer reviews ({reviews.length})</h2>{reviews.length === 0 ? <p className="muted-copy">No reviews for this item yet.</p> : reviews.map(rev => <div className="sample-row" key={rev._id}><div><strong>{rev.buyerName}</strong><small>{rev.comment}</small></div><span className="status-pill"><Star size={12}/> {rev.rating}/5</span></div>)}</section></>}
   </main>;
 }
 export function CategoriesPage() {
