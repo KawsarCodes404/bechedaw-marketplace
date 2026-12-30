@@ -1,10 +1,10 @@
 # Bechedaw
 
-Bechedaw is a Bangladesh-focused community marketplace for discovering pre-owned goods. This workspace contains a responsive storefront and a modular Express catalog API, with the supplied visual guide informing the interface.
+Bechedaw is a Bangladesh-focused community marketplace for discovering, buying, and selling pre-owned goods. The Next.js client lives in `web` and the modular Express API lives in `api`, following the architecture and BetterAuth/SSLCommerz conventions from `railway-express-tickets`.
 
 ## Run locally
 
-Use Node.js 22 or newer. From the project root, install dependencies in both folders.
+Use Node.js 22 or newer. Install dependencies in both folders:
 
 ~~~powershell
 npm install --prefix api
@@ -13,42 +13,50 @@ if (!(Test-Path api/.env)) { Copy-Item api/.env.example api/.env }
 if (!(Test-Path web/.env)) { Copy-Item web/.env.example web/.env }
 ~~~
 
-Start the API and client in separate terminals.
+Configure `api/.env` with your MongoDB credentials (`DB_USER`, `DB_PASS`, or `MONGODB_URI`), `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `CLIENT_HOST_URL`, `SERVER_HOST_URL`, `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASS`, `SSLCOMMERZ_STORE_IS_LIVE`, and optional `GEMINI_API_KEY` / `GEMINI_AI_MODEL`. Configure `web/.env` with `API_URL`, `BETTER_AUTH_URL`, and `BETTER_AUTH_SECRET`.
+
+Seed the MongoDB `bachedaw` database (add `-- --with-users` to create local test accounts for all three roles):
+
+~~~powershell
+npm run seed --prefix api
+npm run seed --prefix api -- --with-users
+~~~
+
+Start the API and client in separate terminals:
 
 ~~~powershell
 npm run dev --prefix api
 npm run dev --prefix web
 ~~~
 
-Open [http://localhost:3000](http://localhost:3000). The API listens on port 5000 by default. The API connects to MongoDB at startup using `api/src/config/db.ts` and `api/src/config/env.ts`. The database name is `bachedaw`. Set `DB_USER` and `DB_PASS` in `api/.env`. Run `npm run seed --prefix api` to insert missing sample catalog records without replacing existing ones. Set `GEMINI_API_KEY` to enable generated assistant responses. Without it, the assistant returns catalog-based responses.
+Open [http://localhost:3000](http://localhost:3000). The API listens on port 5000 by default and connects to the `bachedaw` MongoDB database. The Next.js server proxies `/api/*` requests to `API_URL` so BetterAuth session cookies stay same-origin and can be forwarded by Server Components.
 
-The Next.js server reads `API_URL` from `web/.env` and forwards `/api/*` requests to the Express server. The API reads `PORT` and `WEB_ORIGIN` from `api/.env`.
+## Implemented features
 
-The assistant reads `GEMINI_API_KEY` and `GEMINI_AI_MODEL` from `api/.env`. FAQ answers work without a model call. Shopping questions use the current catalog and Gemini when available. If Gemini is unavailable, the assistant returns catalog results.
-
-The FAQ page is at [http://localhost:3000/faq](http://localhost:3000/faq). Its entries live in `api/src/modules/assistant/faq.ts` and are shared with the assistant.
-
-## Features
-
-- Responsive home, browse, categories, listing details and information pages
-- Search, category, condition, location and price filters with sorting and pagination
-- Device-local wishlist with confirmation toasts
-- Floating shopping assistant with links to real catalog entries
-- Shared marketplace FAQs and conversational budget follow-ups
-- Visual account, checkout and dashboard previews
-
-## Preview and submission status
-
-The login, registration, checkout and dashboard screens are **visual previews**. They do not authenticate users, process payments or manage real records. BetterAuth, role-based access, seller moderation, orders, reviews, payment processing and persistent dashboard analytics remain unfinished.
-
-There is no deployed live URL or working test credential set. Dashboard previews can be opened from the login and sign-up pages. Separate repository links and the requested commit counts have not been created.
+- **Authentication & RBAC (BetterAuth + MongoDB adapter)**: email/password signup and login with server-owned `role` (`user`, `seller`, `admin`) enforced in Express middleware (`requireRole`) and Next.js Server Component guards.
+- **Seller applications & approval workflow**: buyers apply to sell via `/dashboard/user/become-a-seller`; admins approve/reject in `/dashboard/admin/seller-applications`, automatically upgrading approved accounts to `seller`.
+- **Listing management & moderation**: sellers create, view, and delete listings (`pending` until admin approval); admins approve, reject, or feature listings and manage categories.
+- **Orders & SSLCommerz payment verification**: buyers place orders with server-derived BDT pricing and pay via SSLCommerz (`sslcommerz-lts`). Callbacks (`/api/payments/success` and `/api/payments/ipn`) validate `val_id`, exact amount, and currency server-side before atomically recording the payment, marking the order `paid`, and marking the listing `sold`.
+- **Reviews & reports**: buyers submit one review per delivered order; signed-in users can report listings; admins moderate reviews and reports.
+- **Persistent role-based dashboards**: `/dashboard/user`, `/dashboard/seller`, and `/dashboard/admin` backed by live MongoDB aggregations and CRUD APIs.
+- **Storefront, wishlist & assistant**: responsive home, browse, filters, sorting, pagination, listing detail pages with reviews, persistent account wishlist (with local fallback for guests), FAQ page (`/faq`), and floating Gemini shopping assistant with catalog fallback.
 
 ## Project structure
 
-- `web` — Next.js App Router, React, Tailwind CSS, Motion and Lucide
-- `api` — Express, MongoDB driver and Google Gen AI SDK
+- `web` — Next.js App Router, React, Tailwind CSS, BetterAuth React client, Motion, and Lucide
+- `api` — Express 5, MongoDB driver, BetterAuth, `sslcommerz-lts`, and Google Gen AI SDK
+  - `api/src/config/` — `env.ts` and `db.ts` (`bachedaw` database)
+  - `api/src/lib/` — role definitions and error envelope helpers
+  - `api/src/middleware/` — BetterAuth session & RBAC guard
+  - `api/src/modules/` — `identity`, `catalog`, `seller-applications`, `orders`, `payments`, `reviews`, `reports`, `analytics`, and `assistant`
 - `docs` — design decisions and implementation plan
-- `.agents/skills/frontend-design` — design skill carried over from the reference project
+- `.agents/skills/frontend-design` — frontend design skill
+
+## Remaining / deployment items
+
+- Production deployment URLs (Vercel / host environment variables with live `CLIENT_HOST_URL` and `SERVER_HOST_URL` for SSLCommerz callbacks)
+- Live SSLCommerz credentials (sandbox mode is configured by default)
+- External image upload storage (listings currently accept image URLs)
 
 ## Verification
 
