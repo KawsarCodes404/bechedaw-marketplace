@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { listCatalog, getListing, getCategories } from '../src/modules/catalog/repository.js';
+import { listCatalog, getListing, getCategories } from '../src/modules/catalog/catalog.repository.js';
 test('catalog supports pagination and featured listings', async () => {
   const first = await listCatalog({page:1,limit:4,featured:true});
   assert.equal(first.items.length,4);

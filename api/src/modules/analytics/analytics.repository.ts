@@ -1,8 +1,7 @@
 import type { Document } from 'mongodb';
 import { getDatabase } from '../../config/db.js';
-import { buildUserIdFilter, type UserDocument } from '../identity/user.repository.js';
-
-export type AnalyticsScope = { kind: 'admin' } | { kind: 'seller'; id: string } | { kind: 'user'; id: string };
+import { buildUserIdFilter, type UserDocument } from '../identity/user.model.js';
+import type { AnalyticsScope, CategoryCountRow, MonthlyCountRow, StatusCountRow } from './analytics.model.js';
 
 const month = {
   $dateToString: {
@@ -11,7 +10,7 @@ const month = {
   },
 };
 
-export async function dashboardAnalytics(scope: AnalyticsScope) {
+export async function aggregateDashboard(scope: AnalyticsScope) {
   const db = getDatabase();
   if (!db) throw new Error('MongoDB is required for dashboard analytics.');
 
@@ -83,13 +82,13 @@ export async function dashboardAnalytics(scope: AnalyticsScope) {
       .toArray(),
     db
       .collection('sellerApplications')
-      .aggregate([
+      .aggregate<StatusCountRow>([
         { $match: applicationMatch },
         { $group: { _id: '$status', count: { $sum: 1 } } },
       ])
       .toArray(),
     scope.kind === 'admin'
-      ? db.collection('user').aggregate([{ $group: { _id: '$role', count: { $sum: 1 } } }]).toArray()
+      ? db.collection('user').aggregate<{ _id: string | null; count: number }>([{ $group: { _id: '$role', count: { $sum: 1 } } }]).toArray()
       : db
           .collection<UserDocument>('user')
           .findOne(buildUserIdFilter(scope.id))
@@ -97,35 +96,24 @@ export async function dashboardAnalytics(scope: AnalyticsScope) {
     scope.kind === 'admin' ? db.collection('reports').countDocuments({ status: 'pending' }) : Promise.resolve(0),
   ]);
 
-  const listingFacet = (listings[0] || {}) as {
-    totals?: { count: number }[];
-    statuses?: { _id: string; count: number }[];
-    categories?: { _id: string; name?: string; count: number }[];
-    monthly?: { _id: string; count: number }[];
-  };
-  const orderFacet = (orders[0] || {}) as {
-    totals?: { count: number; revenue: number }[];
-    statuses?: { _id: string; count: number }[];
-    monthly?: { _id: string; count: number; revenue: number }[];
-  };
-
   return {
-    generatedAt: new Date().toISOString(),
-    scope: scope.kind,
-    listings: {
-      total: listingFacet.totals?.[0]?.count || 0,
-      statuses: listingFacet.statuses || [],
-      categories: listingFacet.categories || [],
-      monthly: listingFacet.monthly || [],
+    listingFacet: (listings[0] || {}) as {
+      totals?: { count: number }[];
+      statuses?: StatusCountRow[];
+      categories?: CategoryCountRow[];
+      monthly?: MonthlyCountRow[];
     },
-    orders: {
-      total: orderFacet.totals?.[0]?.count || 0,
-      revenue: orderFacet.totals?.[0]?.revenue || 0,
-      statuses: orderFacet.statuses || [],
-      monthly: orderFacet.monthly || [],
+    orderFacet: (orders[0] || {}) as {
+      totals?: { count: number; revenue: number }[];
+      statuses?: StatusCountRow[];
+      monthly?: MonthlyCountRow[];
     },
     applications,
     users,
     pendingReports,
   };
 }
+
+export default {
+  aggregateDashboard,
+};

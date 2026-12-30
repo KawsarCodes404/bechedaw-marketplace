@@ -1,40 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { ClientSession } from 'mongodb';
-import { db } from '../../config/db.js';
+import { ordersCollection, type Order, type OrderStatus } from './order.model.js';
 
-export type OrderStatus = 'pending' | 'paid' | 'shipped' | 'delivered' | 'cancelled' | 'refunded';
-export type PaymentStatus = 'unpaid' | 'paid' | 'failed' | 'refunded';
-
-export interface Order {
-  _id: string;
-  orderNumber: string;
-  listingId: string;
-  listingTitle: string;
-  listingImage: string;
-  buyerId: string;
-  buyerName: string;
-  buyerEmail: string;
-  sellerId: string;
-  sellerName: string;
-  amount: number;
-  currency: 'BDT';
-  shippingName: string;
-  shippingAddress: string;
-  shippingPhone: string;
-  providerTransactionId: string;
-  status: OrderStatus;
-  paymentStatus: PaymentStatus;
-  paymentValidationId: string | null;
-  paidAt: string | null;
-  shippedAt: string | null;
-  deliveredAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export const ordersCollection = db.collection<Order>('orders');
-
-export async function createOrder(input: Omit<Order, '_id' | 'orderNumber' | 'providerTransactionId' | 'paymentValidationId' | 'paidAt' | 'shippedAt' | 'deliveredAt' | 'createdAt' | 'updatedAt'>) {
+export async function createOrder(
+  input: Omit<
+    Order,
+    '_id' | 'orderNumber' | 'providerTransactionId' | 'paymentValidationId' | 'paidAt' | 'shippedAt' | 'deliveredAt' | 'createdAt' | 'updatedAt'
+  >
+) {
   const now = new Date().toISOString();
   const short = randomUUID().slice(0, 8).toUpperCase();
   const order: Order = {
@@ -86,3 +59,13 @@ export async function updateOrderStatus(
     { returnDocument: 'after', ...(session ? { session } : {}) }
   );
 }
+
+export default {
+  createOrder,
+  findOrderById,
+  findOrderByTransactionId,
+  listOrdersByBuyer,
+  listOrdersBySeller,
+  listAllOrders,
+  updateOrderStatus,
+};

@@ -1,6 +1,6 @@
 import type { SessionUserInfo } from '../../middleware/require-role.js';
-import { findOrderById } from '../orders/repository.js';
-import { deleteReviewById, findByOrderId, insertReview, listAll, listByBuyer, listByListing } from './repository.js';
+import orderRepository from '../orders/order.repository.js';
+import reviewRepository from './review.repository.js';
 
 export async function submitReview(user: SessionUserInfo, input: Record<string, unknown>) {
   const orderId = typeof input.orderId === 'string' ? input.orderId.trim() : '';
@@ -15,7 +15,7 @@ export async function submitReview(user: SessionUserInfo, input: Record<string, 
     return { status: 'invalid' as const, message: 'Comment must be between 4 and 600 characters.' };
   }
 
-  const order = await findOrderById(orderId);
+  const order = await orderRepository.findOrderById(orderId);
   if (!order) return { status: 'not_found' as const };
   if (order.buyerId !== user.id && user.role !== 'admin') {
     return { status: 'forbidden' as const };
@@ -23,11 +23,11 @@ export async function submitReview(user: SessionUserInfo, input: Record<string, 
   if (order.status !== 'delivered') {
     return { status: 'not_delivered' as const };
   }
-  if (await findByOrderId(orderId)) {
+  if (await reviewRepository.findByOrderId(orderId)) {
     return { status: 'duplicate' as const };
   }
 
-  const review = await insertReview({
+  const review = await reviewRepository.insertReview({
     orderId: order._id,
     listingId: order.listingId,
     listingTitle: order.listingTitle,
@@ -41,7 +41,15 @@ export async function submitReview(user: SessionUserInfo, input: Record<string, 
   return { status: 'created' as const, review };
 }
 
-export const getListingReviews = listByListing;
-export const getMyReviews = listByBuyer;
-export const getAllReviews = listAll;
-export const removeReview = deleteReviewById;
+export const getListingReviews = reviewRepository.listByListing;
+export const getMyReviews = reviewRepository.listByBuyer;
+export const getAllReviews = reviewRepository.listAll;
+export const removeReview = reviewRepository.deleteReviewById;
+
+export default {
+  submitReview,
+  getListingReviews,
+  getMyReviews,
+  getAllReviews,
+  removeReview,
+};

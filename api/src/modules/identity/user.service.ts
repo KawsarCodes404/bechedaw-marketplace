@@ -1,11 +1,12 @@
 import { isRole, type Role } from '../../lib/roles.js';
+import { getListingsByIds } from '../catalog/catalog.repository.js';
+import type { PublicUser } from './user.model.js';
 import {
   findUserById,
   listUsers as repoListUsers,
   toggleWishlistItem,
   updateUserProfile,
   updateUserRole,
-  type PublicUser,
 } from './user.repository.js';
 
 export async function getMe(userId: string): Promise<PublicUser | null> {
@@ -67,6 +68,13 @@ export async function updateMe(
   return { status: 'updated', user };
 }
 
+export async function getWishlist(userId: string) {
+  const user = await findUserById(userId);
+  if (!user) return null;
+  const items = await getListingsByIds(user.wishlist);
+  return { ids: user.wishlist, items };
+}
+
 export async function toggleWishlist(userId: string, listingId: string) {
   return toggleWishlistItem(userId, listingId);
 }
@@ -86,3 +94,12 @@ export async function changeRole(
   if (!user) return { status: 'not_found' };
   return { status: 'updated', user };
 }
+
+export default {
+  getMe,
+  updateMe,
+  getWishlist,
+  toggleWishlist,
+  listUsers,
+  changeRole,
+};

@@ -1,15 +1,7 @@
-import { updateUserRole } from '../identity/user.repository.js';
 import type { SessionUserInfo } from '../../middleware/require-role.js';
-import {
-  createApplication,
-  findById,
-  findPendingByUser,
-  listAll,
-  listByUser,
-  updateReview,
-  type ApplicationStatus,
-  type SellerApplication,
-} from './repository.js';
+import userRepository from '../identity/user.repository.js';
+import type { ApplicationStatus, SellerApplication } from './seller-application.model.js';
+import sellerApplicationRepository from './seller-application.repository.js';
 
 export async function submitSellerApplication(
   user: SessionUserInfo,
@@ -23,7 +15,7 @@ export async function submitSellerApplication(
   if (user.role === 'seller' || user.role === 'admin') {
     return { status: 'already_seller' };
   }
-  const existing = await findPendingByUser(user.id);
+  const existing = await sellerApplicationRepository.findPendingByUser(user.id);
   if (existing) {
     return { status: 'duplicate_pending' };
   }
@@ -46,7 +38,7 @@ export async function submitSellerApplication(
     return { status: 'invalid', message: 'Enter a valid phone number.' };
   }
 
-  const application = await createApplication({
+  const application = await sellerApplicationRepository.createApplication({
     userId: user.id,
     userName: user.name,
     userEmail: user.email,
@@ -60,12 +52,15 @@ export async function submitSellerApplication(
 }
 
 export async function getMyApplications(userId: string) {
-  return listByUser(userId);
+  return sellerApplicationRepository.listByUser(userId);
 }
 
 export async function listApplicationsForAdmin(status?: string) {
-  const valid = status === 'pending' || status === 'approved' || status === 'rejected' ? (status as ApplicationStatus) : undefined;
-  return listAll(valid);
+  const valid =
+    status === 'pending' || status === 'approved' || status === 'rejected'
+      ? (status as ApplicationStatus)
+      : undefined;
+  return sellerApplicationRepository.listAll(valid);
 }
 
 export async function reviewSellerApplication(
@@ -81,20 +76,29 @@ export async function reviewSellerApplication(
   if (decision !== 'approved' && decision !== 'rejected') {
     return { status: 'invalid', message: 'Status must be approved or rejected.' };
   }
-  const existing = await findById(id);
+  const existing = await sellerApplicationRepository.findById(id);
   if (!existing) {
     return { status: 'not_found' };
   }
-  const reviewNote = typeof input.reviewNote === 'string' && input.reviewNote.trim() ? input.reviewNote.trim().slice(0, 400) : null;
-  const application = await updateReview(id, decision, adminUser.id, reviewNote);
+  const reviewNote =
+    typeof input.reviewNote === 'string' && input.reviewNote.trim()
+      ? input.reviewNote.trim().slice(0, 400)
+      : null;
+  const application = await sellerApplicationRepository.updateReview(id, decision, adminUser.id, reviewNote);
   if (!application) {
     return { status: 'not_found' };
   }
 
-  // Only an admin decision can promote a buyer account to `seller`.
   if (decision === 'approved') {
-    await updateUserRole(application.userId, 'seller');
+    await userRepository.updateUserRole(application.userId, 'seller');
   }
 
   return { status: 'updated', application };
 }
+
+export default {
+  submitSellerApplication,
+  getMyApplications,
+  listApplicationsForAdmin,
+  reviewSellerApplication,
+};

@@ -48,7 +48,8 @@ Open [http://localhost:3000](http://localhost:3000). The API listens on port 500
   - `api/src/config/` — `env.ts` and `db.ts` (`bachedaw` database)
   - `api/src/lib/` — role definitions and error envelope helpers
   - `api/src/middleware/` — BetterAuth session & RBAC guard
-  - `api/src/modules/` — `identity`, `catalog`, `seller-applications`, `orders`, `payments`, `reviews`, `reports`, `analytics`, and `assistant`
+  - `api/src/routes/index.ts` — central Express router mounting all modules
+  - `api/src/modules/` — `identity`, `catalog`, `seller-applications`, `orders`, `payments`, `reviews`, `reports`, `analytics`, and `assistant` (each structured as `*.model.ts`, `*.repository.ts`, `*.service.ts`, `*.controller.ts`, and `*.routes.ts`)
 - `docs` — design decisions and implementation plan
 - `.agents/skills/frontend-design` — frontend design skill
 

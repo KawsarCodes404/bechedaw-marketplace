@@ -1,15 +1,7 @@
 import type { SessionUserInfo } from '../../middleware/require-role.js';
-import { getListing } from '../catalog/repository.js';
-import {
-  createOrder,
-  findOrderById,
-  listAllOrders,
-  listOrdersByBuyer,
-  listOrdersBySeller,
-  updateOrderStatus,
-  type Order,
-  type OrderStatus,
-} from './repository.js';
+import catalogRepository from '../catalog/catalog.repository.js';
+import type { Order, OrderStatus } from './order.model.js';
+import orderRepository from './order.repository.js';
 
 export async function placeOrder(
   user: SessionUserInfo,
@@ -36,16 +28,11 @@ export async function placeOrder(
     return { status: 'invalid', message: 'Enter a valid phone number.' };
   }
 
-  const listing = await getListing(listingId);
-  if (!listing) {
-    return { status: 'not_found' };
-  }
-  if (listing.sellerId === user.id) {
-    return { status: 'own_listing' };
-  }
+  const listing = await catalogRepository.getListing(listingId);
+  if (!listing) return { status: 'not_found' };
+  if (listing.sellerId === user.id) return { status: 'own_listing' };
 
-  // Price is derived strictly server-side from the catalog listing.
-  const order = await createOrder({
+  const order = await orderRepository.createOrder({
     listingId: listing._id,
     listingTitle: listing.title,
     listingImage: listing.images[0] || '/images/chair.jpg',
@@ -67,7 +54,7 @@ export async function placeOrder(
 }
 
 export async function getOrderForViewer(orderId: string, viewer: SessionUserInfo) {
-  const order = await findOrderById(orderId);
+  const order = await orderRepository.findOrderById(orderId);
   if (!order) return null;
   if (viewer.role !== 'admin' && order.buyerId !== viewer.id && order.sellerId !== viewer.id) {
     return null;
@@ -76,15 +63,15 @@ export async function getOrderForViewer(orderId: string, viewer: SessionUserInfo
 }
 
 export async function getBuyerOrders(userId: string) {
-  return listOrdersByBuyer(userId);
+  return orderRepository.listOrdersByBuyer(userId);
 }
 
 export async function getSellerSales(userId: string) {
-  return listOrdersBySeller(userId);
+  return orderRepository.listOrdersBySeller(userId);
 }
 
 export async function getAllOrders() {
-  return listAllOrders();
+  return orderRepository.listAllOrders();
 }
 
 export async function transitionOrderStatus(
@@ -97,7 +84,7 @@ export async function transitionOrderStatus(
   | { status: 'forbidden'; message: string }
   | { status: 'invalid'; message: string }
 > {
-  const order = await findOrderById(orderId);
+  const order = await orderRepository.findOrderById(orderId);
   if (!order) return { status: 'not_found' };
 
   const target = nextStatus as OrderStatus;
@@ -110,7 +97,7 @@ export async function transitionOrderStatus(
     if (order.status !== 'paid') {
       return { status: 'invalid', message: 'Only paid orders can be marked shipped.' };
     }
-    const updated = await updateOrderStatus(orderId, { status: 'shipped', shippedAt: now }, 'paid');
+    const updated = await orderRepository.updateOrderStatus(orderId, { status: 'shipped', shippedAt: now }, 'paid');
     return updated ? { status: 'updated', order: updated } : { status: 'invalid', message: 'Order could not be updated.' };
   }
 
@@ -121,7 +108,7 @@ export async function transitionOrderStatus(
     if (order.status !== 'shipped') {
       return { status: 'invalid', message: 'Only shipped orders can be marked delivered.' };
     }
-    const updated = await updateOrderStatus(orderId, { status: 'delivered', deliveredAt: now }, 'shipped');
+    const updated = await orderRepository.updateOrderStatus(orderId, { status: 'delivered', deliveredAt: now }, 'shipped');
     return updated ? { status: 'updated', order: updated } : { status: 'invalid', message: 'Order could not be updated.' };
   }
 
@@ -132,7 +119,7 @@ export async function transitionOrderStatus(
     if (order.status !== 'pending') {
       return { status: 'invalid', message: 'Only unpaid pending orders can be cancelled.' };
     }
-    const updated = await updateOrderStatus(orderId, { status: 'cancelled' }, 'pending');
+    const updated = await orderRepository.updateOrderStatus(orderId, { status: 'cancelled' }, 'pending');
     return updated ? { status: 'updated', order: updated } : { status: 'invalid', message: 'Order could not be updated.' };
   }
 
@@ -143,9 +130,18 @@ export async function transitionOrderStatus(
     if (!['paid', 'shipped', 'delivered'].includes(order.status)) {
       return { status: 'invalid', message: 'Only paid orders can be refunded.' };
     }
-    const updated = await updateOrderStatus(orderId, { status: 'refunded', paymentStatus: 'refunded' });
+    const updated = await orderRepository.updateOrderStatus(orderId, { status: 'refunded', paymentStatus: 'refunded' });
     return updated ? { status: 'updated', order: updated } : { status: 'invalid', message: 'Order could not be updated.' };
   }
 
   return { status: 'invalid', message: 'Invalid order status transition.' };
 }
+
+export default {
+  placeOrder,
+  getOrderForViewer,
+  getBuyerOrders,
+  getSellerSales,
+  getAllOrders,
+  transitionOrderStatus,
+};

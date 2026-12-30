@@ -1,28 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { ClientSession } from 'mongodb';
-import { db } from '../../config/db.js';
-
-export type PaymentRecordStatus = 'succeeded' | 'failed' | 'refunded';
-
-export interface PaymentRecord {
-  _id: string;
-  orderId: string;
-  orderNumber: string;
-  listingId: string;
-  listingTitle: string;
-  buyerId: string;
-  buyerName: string;
-  provider: 'SSLCOMMERZ';
-  providerTransactionId: string;
-  providerValidationId: string;
-  status: PaymentRecordStatus;
-  amount: number;
-  currency: 'BDT';
-  receivedAt: string;
-  createdAt: string;
-}
-
-export const paymentsCollection = db.collection<PaymentRecord>('payments');
+import { paymentsCollection, type PaymentRecord } from './payment.model.js';
 
 export async function insertPayment(
   input: Omit<PaymentRecord, '_id' | 'receivedAt' | 'createdAt'>,
@@ -46,3 +24,9 @@ export async function findPaymentByTransactionId(providerTransactionId: string) 
 export async function listAllPayments() {
   return paymentsCollection.find({}).sort({ receivedAt: -1 }).toArray();
 }
+
+export default {
+  insertPayment,
+  findPaymentByTransactionId,
+  listAllPayments,
+};

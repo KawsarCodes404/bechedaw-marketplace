@@ -1,12 +1,10 @@
-import { Router } from 'express';
+import type { Request, Response } from 'express';
 import { env } from '../../config/env.js';
 import { sendError } from '../../lib/http-error.js';
-import { getSessionUser, requireAuth, requireRole } from '../../middleware/require-role.js';
-import { completePayment, getAllPayments, initPayment, markPaymentFailed } from './service.js';
+import { getSessionUser } from '../../middleware/require-role.js';
+import paymentService from './payment.service.js';
 
-export const paymentRouter = Router();
-
-paymentRouter.post('/init', requireAuth(), async (req, res) => {
+const initPayment = async (req: Request, res: Response) => {
   const user = getSessionUser(res);
   if (!user) {
     sendError(res, 401, 'UNAUTHENTICATED', 'Authentication required.');
@@ -19,7 +17,7 @@ paymentRouter.post('/init', requireAuth(), async (req, res) => {
     return;
   }
 
-  const result = await initPayment(orderId, user);
+  const result = await paymentService.initPayment(orderId, user);
   switch (result.status) {
     case 'ready':
       res.setHeader('Cache-Control', 'no-store');
@@ -46,47 +44,53 @@ paymentRouter.post('/init', requireAuth(), async (req, res) => {
       );
       return;
   }
-});
+};
 
-paymentRouter.post('/success', async (req, res) => {
+const completePayment = async (req: Request, res: Response) => {
   const body = typeof req.body === 'object' && req.body !== null ? (req.body as Record<string, unknown>) : {};
-  const result = await completePayment(body);
+  const result = await paymentService.completePayment(body);
   const query = result.orderId ? `?orderId=${encodeURIComponent(result.orderId)}` : '';
   const target =
     result.status === 'confirmed' || result.status === 'duplicate'
       ? `/payment/success${query}`
       : `/payment/failure${query}`;
   res.redirect(303, `${env.clientHostUrl}${target}`);
-});
+};
 
-paymentRouter.post('/failure', async (req, res) => {
+const failPayment = async (req: Request, res: Response) => {
   const orderId = typeof req.query.orderId === 'string' ? req.query.orderId.trim() : undefined;
-  await markPaymentFailed(orderId);
+  await paymentService.markPaymentFailed(orderId);
   const query = orderId ? `?orderId=${encodeURIComponent(orderId)}` : '';
   res.redirect(303, `${env.clientHostUrl}/payment/failure${query}`);
-});
+};
 
-paymentRouter.post('/cancel', async (req, res) => {
+const cancelPayment = (req: Request, res: Response) => {
   const orderId = typeof req.query.orderId === 'string' ? req.query.orderId.trim() : undefined;
   const query = orderId ? `?orderId=${encodeURIComponent(orderId)}` : '';
   res.redirect(303, `${env.clientHostUrl}/payment/cancel${query}`);
-});
+};
 
-paymentRouter.post('/ipn', async (req, res) => {
+const handleIpn = async (req: Request, res: Response) => {
   const body = typeof req.body === 'object' && req.body !== null ? (req.body as Record<string, unknown>) : {};
-  const result = await completePayment(body);
+  const result = await paymentService.completePayment(body);
   if (result.status === 'invalid') {
     res.status(400).json({ status: 'invalid' });
     return;
   }
   res.json({ status: result.status, orderId: result.orderId });
-});
+};
 
-export const adminPaymentRouter = Router();
-adminPaymentRouter.use(requireRole('admin'));
-
-adminPaymentRouter.get('/', async (_req, res) => {
-  const payments = await getAllPayments();
+const getAllPayments = async (_req: Request, res: Response) => {
+  const payments = await paymentService.getAllPayments();
   res.setHeader('Cache-Control', 'no-store');
   res.json({ data: payments });
-});
+};
+
+export default {
+  initPayment,
+  completePayment,
+  failPayment,
+  cancelPayment,
+  handleIpn,
+  getAllPayments,
+};

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { findMatchingFaqs } from '../src/modules/assistant/faq.js';
-import { parseShoppingQuery, askAssistant } from '../src/modules/assistant/service.js';
+import { parseShoppingQuery, askAssistant } from '../src/modules/assistant/assistant.service.js';
 test('matches marketplace FAQs', () => {
   assert.equal(findMatchingFaqs('How do I sell?')[0]?.id,'sell');
   assert.equal(findMatchingFaqs('When can I leave a review?')[0]?.id,'reviews');

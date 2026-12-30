@@ -1,33 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import type { Filter } from 'mongodb';
+import type { ClientSession, Filter } from 'mongodb';
 import { getDatabase } from '../../config/db.js';
-import { categories, seedListings, type Listing } from './seed.js';
-
-export type CategoryDoc = {
-  _id: string;
-  name: string;
-  description: string;
-  image: string;
-  isActive: boolean;
-};
-
-export type Query = {
-  q?: string;
-  category?: string;
-  condition?: string;
-  location?: string;
-  min?: number;
-  max?: number;
-  sort?: string;
-  featured?: boolean;
-  page: number;
-  limit: number;
-};
+import { categories, seedListings } from './seed.js';
+import type { CatalogQuery, CategoryDoc, Listing } from './catalog.model.js';
 
 const escapeRegex = (value: string) =>
   Array.from(value, (char) => ('.*+?^${}()|[]\\'.includes(char) ? String.fromCharCode(92) + char : char)).join('');
 
-export async function listCatalog(query: Query) {
+export async function listCatalog(query: CatalogQuery) {
   const db = getDatabase();
   const { q, category, condition, location, min, max, sort, featured, page, limit } = query;
   if (db) {
@@ -137,13 +117,13 @@ export async function updateListing(id: string, updates: Partial<Omit<Listing, '
   );
 }
 
-export async function markListingSold(id: string, session?: Parameters<NonNullable<ReturnType<typeof getDatabase>>['collection']>[1]) {
+export async function markListingSold(id: string, session?: ClientSession) {
   const db = getDatabase();
   if (!db) throw new Error('Database not connected');
   return db.collection<Listing>('listings').updateOne(
     { _id: id, status: { $in: ['approved', 'active'] } },
     { $set: { status: 'sold', updatedAt: new Date().toISOString() } },
-    session ? { session: session as never } : undefined
+    session ? { session } : undefined
   );
 }
 
@@ -187,3 +167,22 @@ export async function deleteCategory(id: string) {
   const result = await db.collection<CategoryDoc>('categories').deleteOne({ _id: id });
   return result.deletedCount === 1;
 }
+
+export default {
+  listCatalog,
+  getListing,
+  getListingAnyStatus,
+  incrementListingViews,
+  getListingsByIds,
+  listListingsBySeller,
+  listAllListings,
+  createListing,
+  updateListing,
+  markListingSold,
+  deleteListing,
+  getCategories,
+  getAllCategories,
+  createCategory,
+  updateCategory,
+  deleteCategory,
+};

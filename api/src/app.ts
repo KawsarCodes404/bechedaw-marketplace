@@ -3,23 +3,7 @@ import { toNodeHandler } from 'better-auth/node';
 import { connectToMongoDB } from './config/db.js';
 import { env } from './config/env.js';
 import { auth } from './modules/identity/auth.js';
-import { adminUserRouter, meRouter } from './modules/identity/user.routes.js';
-import {
-  adminCategoryRouter,
-  adminListingRouter,
-  catalogRouter,
-  sellerListingRouter,
-} from './modules/catalog/routes.js';
-import {
-  adminSellerApplicationRouter,
-  sellerApplicationRouter,
-} from './modules/seller-applications/routes.js';
-import { adminOrderRouter, orderRouter } from './modules/orders/routes.js';
-import { adminPaymentRouter, paymentRouter } from './modules/payments/routes.js';
-import { adminReviewRouter, reviewRouter } from './modules/reviews/routes.js';
-import { adminReportRouter, reportRouter } from './modules/reports/routes.js';
-import { dashboardRouter } from './modules/analytics/routes.js';
-import { assistantRouter } from './modules/assistant/routes.js';
+import router from './routes/index.js';
 
 const app: Express = express();
 
@@ -62,27 +46,7 @@ app.use('/api/auth', toNodeHandler(auth));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json({ limit: '100kb' }));
 
-// Public & assistant endpoints
-app.use('/api', catalogRouter, assistantRouter, reviewRouter);
-
-// Authenticated account & marketplace endpoints
-app.use('/api/me', meRouter);
-app.use('/api/seller-applications', sellerApplicationRouter);
-app.use('/api/seller/listings', sellerListingRouter);
-app.use('/api/orders', orderRouter);
-app.use('/api/payments', paymentRouter);
-app.use('/api/reports', reportRouter);
-app.use('/api/dashboard', dashboardRouter);
-
-// Admin-only endpoints
-app.use('/api/admin/users', adminUserRouter);
-app.use('/api/admin/seller-applications', adminSellerApplicationRouter);
-app.use('/api/admin/listings', adminListingRouter);
-app.use('/api/admin/categories', adminCategoryRouter);
-app.use('/api/admin/orders', adminOrderRouter);
-app.use('/api/admin/payments', adminPaymentRouter);
-app.use('/api/admin/reviews', adminReviewRouter);
-app.use('/api/admin/reports', adminReportRouter);
+app.use('/api', router);
 
 app.use((_req, res) => res.status(404).json({ message: 'Endpoint not found' }));
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

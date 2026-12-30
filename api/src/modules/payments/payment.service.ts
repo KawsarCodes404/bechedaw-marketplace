@@ -2,18 +2,10 @@ import SSLCommerzPayment from 'sslcommerz-lts';
 import { client } from '../../config/db.js';
 import { env, getSslCommerzConfig } from '../../config/env.js';
 import type { SessionUserInfo } from '../../middleware/require-role.js';
-import { getListingAnyStatus, markListingSold } from '../catalog/repository.js';
-import {
-  findOrderById,
-  findOrderByTransactionId,
-  updateOrderStatus,
-  type OrderStatus,
-} from '../orders/repository.js';
-import {
-  findPaymentByTransactionId,
-  insertPayment,
-  listAllPayments,
-} from './repository.js';
+import catalogRepository from '../catalog/catalog.repository.js';
+import type { OrderStatus } from '../orders/order.model.js';
+import orderRepository from '../orders/order.repository.js';
+import paymentRepository from './payment.repository.js';
 
 function createSslCommerz() {
   const { storeId, storePass, isLive } = getSslCommerzConfig();
@@ -38,15 +30,11 @@ export type InitPaymentResult =
   | { status: 'misconfigured' }
   | { status: 'provider_error'; message?: string };
 
-/**
- * Starts an SSLCommerz checkout session for a pending order.
- * Amount is always derived server-side from the persisted order.
- */
 export async function initPayment(
   orderId: string,
   viewer: SessionUserInfo
 ): Promise<InitPaymentResult> {
-  const order = await findOrderById(orderId);
+  const order = await orderRepository.findOrderById(orderId);
   if (!order) return { status: 'not_found' };
   if (viewer.role !== 'admin' && order.buyerId !== viewer.id) {
     return { status: 'not_found' };
@@ -55,7 +43,7 @@ export async function initPayment(
     return { status: 'not_payable', orderStatus: order.status };
   }
 
-  const listing = await getListingAnyStatus(order.listingId);
+  const listing = await catalogRepository.getListingAnyStatus(order.listingId);
   if (!listing || !['approved', 'active'].includes(listing.status)) {
     return { status: 'listing_unavailable' };
   }
@@ -121,11 +109,6 @@ export type CompletePaymentResult =
   | { status: 'duplicate'; orderId: string }
   | { status: 'invalid'; orderId?: string };
 
-/**
- * Verifies an SSLCommerz callback or IPN with `sslcz.validate({ val_id })`,
- * confirms exact BDT amount and transaction ID, then atomically records the
- * payment, marks the order paid, and marks the listing sold.
- */
 export async function completePayment(
   notification: Record<string, unknown>
 ): Promise<CompletePaymentResult> {
@@ -159,7 +142,7 @@ export async function completePayment(
         : null;
   if (!tranId) return { status: 'invalid' };
 
-  const order = await findOrderByTransactionId(tranId);
+  const order = await orderRepository.findOrderByTransactionId(tranId);
   if (!order) return { status: 'invalid' };
 
   if (order.paymentStatus === 'paid' || ['paid', 'shipped', 'delivered'].includes(order.status)) {
@@ -176,7 +159,7 @@ export async function completePayment(
     return { status: 'invalid', orderId: order._id };
   }
 
-  if (await findPaymentByTransactionId(tranId)) {
+  if (await paymentRepository.findPaymentByTransactionId(tranId)) {
     return { status: 'duplicate', orderId: order._id };
   }
 
@@ -185,7 +168,7 @@ export async function completePayment(
     await session.withTransaction(async () => {
       const now = new Date().toISOString();
 
-      await insertPayment(
+      await paymentRepository.insertPayment(
         {
           orderId: order._id,
           orderNumber: order.orderNumber,
@@ -203,7 +186,7 @@ export async function completePayment(
         session
       );
 
-      const updatedOrder = await updateOrderStatus(
+      const updatedOrder = await orderRepository.updateOrderStatus(
         order._id,
         {
           status: 'paid',
@@ -219,7 +202,7 @@ export async function completePayment(
         throw new Error('ORDER_NOT_PENDING');
       }
 
-      await markListingSold(order.listingId, session);
+      await catalogRepository.markListingSold(order.listingId, session);
     });
 
     return { status: 'confirmed', orderId: order._id };
@@ -236,11 +219,18 @@ export async function completePayment(
 
 export async function markPaymentFailed(orderId?: string) {
   if (!orderId) return;
-  const order = await findOrderById(orderId);
+  const order = await orderRepository.findOrderById(orderId);
   if (!order || order.paymentStatus === 'paid') return;
-  await updateOrderStatus(orderId, { paymentStatus: 'failed' }, 'pending');
+  await orderRepository.updateOrderStatus(orderId, { paymentStatus: 'failed' }, 'pending');
 }
 
 export async function getAllPayments() {
-  return listAllPayments();
+  return paymentRepository.listAllPayments();
 }
+
+export default {
+  initPayment,
+  completePayment,
+  markPaymentFailed,
+  getAllPayments,
+};

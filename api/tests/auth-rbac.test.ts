@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isRole, isSellerOrAdmin } from '../src/lib/roles.js';
-import { completePayment } from '../src/modules/payments/service.js';
+import { completePayment } from '../src/modules/payments/payment.service.js';
 import { env, getSslCommerzConfig } from '../src/config/env.js';
 
 test('role helpers accept only valid marketplace roles', () => {

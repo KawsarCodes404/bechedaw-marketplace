@@ -1,26 +1,16 @@
-import { Router } from 'express';
+import type { Request, Response } from 'express';
 import { sendError } from '../../lib/http-error.js';
-import { getSessionUser, requireAuth, requireRole } from '../../middleware/require-role.js';
-import {
-  getAllOrders,
-  getBuyerOrders,
-  getOrderForViewer,
-  getSellerSales,
-  placeOrder,
-  transitionOrderStatus,
-} from './service.js';
+import { getSessionUser } from '../../middleware/require-role.js';
+import orderService from './order.service.js';
 
-export const orderRouter = Router();
-orderRouter.use(requireAuth());
-
-orderRouter.post('/', async (req, res) => {
+const placeOrder = async (req: Request, res: Response) => {
   const user = getSessionUser(res);
   if (!user) {
     sendError(res, 401, 'UNAUTHENTICATED', 'Authentication required.');
     return;
   }
   const body = typeof req.body === 'object' && req.body !== null ? (req.body as Record<string, unknown>) : {};
-  const result = await placeOrder(user, body);
+  const result = await orderService.placeOrder(user, body);
   if (result.status === 'invalid') {
     sendError(res, 400, 'VALIDATION_ERROR', result.message);
     return;
@@ -34,53 +24,53 @@ orderRouter.post('/', async (req, res) => {
     return;
   }
   res.status(201).json({ data: result.order });
-});
+};
 
-orderRouter.get('/mine', async (_req, res) => {
+const getBuyerOrders = async (_req: Request, res: Response) => {
   const user = getSessionUser(res);
   if (!user) {
     sendError(res, 401, 'UNAUTHENTICATED', 'Authentication required.');
     return;
   }
-  const orders = await getBuyerOrders(user.id);
+  const orders = await orderService.getBuyerOrders(user.id);
   res.setHeader('Cache-Control', 'no-store');
   res.json({ data: orders });
-});
+};
 
-orderRouter.get('/sales', requireRole('seller', 'admin'), async (_req, res) => {
+const getSellerSales = async (_req: Request, res: Response) => {
   const user = getSessionUser(res);
   if (!user) {
     sendError(res, 401, 'UNAUTHENTICATED', 'Authentication required.');
     return;
   }
-  const orders = await getSellerSales(user.id);
+  const orders = await orderService.getSellerSales(user.id);
   res.setHeader('Cache-Control', 'no-store');
   res.json({ data: orders });
-});
+};
 
-orderRouter.get('/:id', async (req, res) => {
+const getOrderById = async (req: Request, res: Response) => {
   const user = getSessionUser(res);
   if (!user) {
     sendError(res, 401, 'UNAUTHENTICATED', 'Authentication required.');
     return;
   }
-  const order = await getOrderForViewer(String(req.params.id || '').trim(), user);
+  const order = await orderService.getOrderForViewer(String(req.params.id || '').trim(), user);
   if (!order) {
     sendError(res, 404, 'NOT_FOUND', 'Order not found.');
     return;
   }
   res.setHeader('Cache-Control', 'no-store');
   res.json({ data: order });
-});
+};
 
-orderRouter.patch('/:id/status', async (req, res) => {
+const updateOrderStatus = async (req: Request, res: Response) => {
   const user = getSessionUser(res);
   if (!user) {
     sendError(res, 401, 'UNAUTHENTICATED', 'Authentication required.');
     return;
   }
   const body = typeof req.body === 'object' && req.body !== null ? (req.body as Record<string, unknown>) : {};
-  const result = await transitionOrderStatus(String(req.params.id || '').trim(), body.status, user);
+  const result = await orderService.transitionOrderStatus(String(req.params.id || '').trim(), body.status, user);
   if (result.status === 'not_found') {
     sendError(res, 404, 'NOT_FOUND', 'Order not found.');
     return;
@@ -94,13 +84,19 @@ orderRouter.patch('/:id/status', async (req, res) => {
     return;
   }
   res.json({ data: result.order });
-});
+};
 
-export const adminOrderRouter = Router();
-adminOrderRouter.use(requireRole('admin'));
-
-adminOrderRouter.get('/', async (_req, res) => {
-  const orders = await getAllOrders();
+const listAllOrders = async (_req: Request, res: Response) => {
+  const orders = await orderService.getAllOrders();
   res.setHeader('Cache-Control', 'no-store');
   res.json({ data: orders });
-});
+};
+
+export default {
+  placeOrder,
+  getBuyerOrders,
+  getSellerSales,
+  getOrderById,
+  updateOrderStatus,
+  listAllOrders,
+};
