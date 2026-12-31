@@ -566,15 +566,19 @@ export function DashboardClient({
 
       <div className="dashboard-layout">
         <aside className="dashboard-menu">
-          {menu.map((item) => (
-            <Link
-              className={item.slug === currentMenu.slug && !isOrderDetailRoute && !isEditListingRoute ? 'selected' : ''}
-              key={item.slug || 'overview'}
-              href={`/dashboard/${role}${item.slug ? '/' + item.slug : ''}`}
-            >
-              {item.label}
-            </Link>
-          ))}
+          {menu.map((item) => {
+            const isSelected = item.slug === currentMenu.slug && !isOrderDetailRoute && !isEditListingRoute;
+            return (
+              <Link
+                className={isSelected ? 'selected' : ''}
+                aria-current={isSelected ? 'page' : undefined}
+                key={item.slug || 'overview'}
+                href={`/dashboard/${role}${item.slug ? '/' + item.slug : ''}`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </aside>
 
         <section>
