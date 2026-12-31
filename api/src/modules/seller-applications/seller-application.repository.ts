@@ -31,11 +31,13 @@ export async function createApplication(input: {
   description: string;
   location: string;
   phone: string;
+  nidOrDocument?: string | null;
 }) {
   const now = new Date().toISOString();
   const doc: SellerApplication = {
     _id: `app-${randomUUID().slice(0, 8)}`,
     ...input,
+    nidOrDocument: input.nidOrDocument ?? null,
     status: 'pending',
     reviewNote: null,
     reviewedBy: null,

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireRole } from '../../middleware/require-role.js';
+import { requireApprovedSeller, requireRole } from '../../middleware/require-role.js';
 import catalogController from './catalog.controller.js';
 
 export const catalogRouter = Router();
@@ -8,8 +8,9 @@ catalogRouter.get('/listings', catalogController.getListings);
 catalogRouter.get('/listings/:id', catalogController.getListingById);
 
 export const sellerListingRouter = Router();
-sellerListingRouter.use(requireRole('seller', 'admin'));
+sellerListingRouter.use(requireApprovedSeller());
 sellerListingRouter.get('/', catalogController.listMyListings);
+sellerListingRouter.get('/:id', catalogController.getMyListingById);
 sellerListingRouter.post('/', catalogController.createSellerListing);
 sellerListingRouter.patch('/:id', catalogController.updateSellerListing);
 sellerListingRouter.delete('/:id', catalogController.deleteSellerListing);

@@ -15,3 +15,4 @@ export const adminUserRouter = Router();
 adminUserRouter.use(requireRole('admin'));
 adminUserRouter.get('/', userController.listUsers);
 adminUserRouter.patch('/:userId/role', userController.changeRole);
+adminUserRouter.patch('/:userId/ban', userController.updateBanStatus);

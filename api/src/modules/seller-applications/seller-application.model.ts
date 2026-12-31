@@ -11,6 +11,7 @@ export interface SellerApplication {
   description: string;
   location: string;
   phone: string;
+  nidOrDocument?: string | null;
   status: ApplicationStatus;
   reviewNote: string | null;
   reviewedBy: string | null;

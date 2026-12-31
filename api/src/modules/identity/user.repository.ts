@@ -1,5 +1,11 @@
 import { type Role } from '../../lib/roles.js';
-import { buildUserIdFilter, toPublicUser, userCollection, type PublicUser } from './user.model.js';
+import {
+  buildUserIdFilter,
+  toPublicUser,
+  userCollection,
+  type PublicUser,
+  type SellerStatus,
+} from './user.model.js';
 
 export async function findUserById(userId: string): Promise<PublicUser | null> {
   const doc = await userCollection.findOne(buildUserIdFilter(userId));
@@ -11,20 +17,32 @@ export async function findUserByEmail(email: string): Promise<PublicUser | null>
   return doc ? toPublicUser(doc) : null;
 }
 
-export async function listUsers(): Promise<PublicUser[]> {
-  const docs = await userCollection.find({}).sort({ createdAt: -1 }).toArray();
+export async function listUsers(roleFilter?: Role, sellerStatusFilter?: SellerStatus): Promise<PublicUser[]> {
+  const query: Record<string, unknown> = {};
+  if (roleFilter) query.role = roleFilter;
+  if (sellerStatusFilter) query.sellerStatus = sellerStatusFilter;
+  const docs = await userCollection.find(query).sort({ createdAt: -1 }).toArray();
   return docs.map(toPublicUser);
 }
 
 export async function updateUserProfile(
   userId: string,
-  updates: { name?: string; phone?: string | null; address?: string | null; image?: string | null }
+  updates: {
+    name?: string;
+    phone?: string | null;
+    address?: string | null;
+    image?: string | null;
+    businessName?: string | null;
+    businessDescription?: string | null;
+  }
 ): Promise<PublicUser | null> {
   const $set: Record<string, unknown> = { updatedAt: new Date() };
   if (updates.name !== undefined) $set.name = updates.name;
   if (updates.phone !== undefined) $set.phone = updates.phone;
   if (updates.address !== undefined) $set.address = updates.address;
   if (updates.image !== undefined) $set.image = updates.image;
+  if (updates.businessName !== undefined) $set.businessName = updates.businessName;
+  if (updates.businessDescription !== undefined) $set.businessDescription = updates.businessDescription;
 
   const doc = await userCollection.findOneAndUpdate(
     buildUserIdFilter(userId),
@@ -34,10 +52,26 @@ export async function updateUserProfile(
   return doc ? toPublicUser(doc) : null;
 }
 
-export async function updateUserRole(userId: string, role: Role): Promise<PublicUser | null> {
+export async function updateUserRole(
+  userId: string,
+  role: Role,
+  sellerStatus?: SellerStatus
+): Promise<PublicUser | null> {
+  const resolvedSellerStatus: SellerStatus =
+    sellerStatus ?? (role === 'seller' ? 'approved' : 'none');
+
   const doc = await userCollection.findOneAndUpdate(
     buildUserIdFilter(userId),
-    { $set: { role, updatedAt: new Date() } },
+    { $set: { role, sellerStatus: resolvedSellerStatus, updatedAt: new Date() } },
+    { returnDocument: 'after' }
+  );
+  return doc ? toPublicUser(doc) : null;
+}
+
+export async function updateUserBanStatus(userId: string, isBanned: boolean): Promise<PublicUser | null> {
+  const doc = await userCollection.findOneAndUpdate(
+    buildUserIdFilter(userId),
+    { $set: { isBanned, updatedAt: new Date() } },
     { returnDocument: 'after' }
   );
   return doc ? toPublicUser(doc) : null;
@@ -74,6 +108,7 @@ export default {
   listUsers,
   updateUserProfile,
   updateUserRole,
+  updateUserBanStatus,
   toggleWishlistItem,
   countUsersByRole,
 };

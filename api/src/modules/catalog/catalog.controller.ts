@@ -50,6 +50,25 @@ const listMyListings = async (_req: Request, res: Response) => {
   res.json({ data: items });
 };
 
+const getMyListingById = async (req: Request, res: Response) => {
+  const user = getSessionUser(res);
+  if (!user) {
+    sendError(res, 401, 'UNAUTHENTICATED', 'Authentication required.');
+    return;
+  }
+  const result = await catalogService.getSellerListingById(String(req.params.id || '').trim(), user);
+  if (result.status === 'not_found') {
+    sendError(res, 404, 'NOT_FOUND', 'Listing not found.');
+    return;
+  }
+  if (result.status === 'forbidden') {
+    sendError(res, 403, 'FORBIDDEN', 'You can only view your own listings.');
+    return;
+  }
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ data: result.listing });
+};
+
 const createSellerListing = async (req: Request, res: Response) => {
   const user = getSessionUser(res);
   if (!user) {
@@ -192,6 +211,7 @@ export default {
   getListings,
   getListingById,
   listMyListings,
+  getMyListingById,
   createSellerListing,
   updateSellerListing,
   deleteSellerListing,

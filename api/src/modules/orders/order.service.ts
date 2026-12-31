@@ -102,8 +102,8 @@ export async function transitionOrderStatus(
   }
 
   if (target === 'delivered') {
-    if (actor.role !== 'admin' && order.buyerId !== actor.id) {
-      return { status: 'forbidden', message: 'Only the buyer or an admin can confirm delivery.' };
+    if (actor.role !== 'admin' && order.buyerId !== actor.id && order.sellerId !== actor.id) {
+      return { status: 'forbidden', message: 'Only the buyer, seller, or an admin can confirm delivery.' };
     }
     if (order.status !== 'shipped') {
       return { status: 'invalid', message: 'Only shipped orders can be marked delivered.' };

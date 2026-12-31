@@ -12,7 +12,7 @@ export async function submitSellerApplication(
   | { status: 'already_seller' }
   | { status: 'duplicate_pending' }
 > {
-  if (user.role === 'seller' || user.role === 'admin') {
+  if (user.role === 'admin' || (user.role === 'seller' && user.sellerStatus === 'approved')) {
     return { status: 'already_seller' };
   }
   const existing = await sellerApplicationRepository.findPendingByUser(user.id);
@@ -24,6 +24,10 @@ export async function submitSellerApplication(
   const description = typeof input.description === 'string' ? input.description.trim() : '';
   const location = typeof input.location === 'string' ? input.location.trim() : '';
   const phone = typeof input.phone === 'string' ? input.phone.trim() : '';
+  const nidOrDocument =
+    typeof input.nidOrDocument === 'string' && input.nidOrDocument.trim()
+      ? input.nidOrDocument.trim().slice(0, 300)
+      : null;
 
   if (shopName.length < 2 || shopName.length > 80) {
     return { status: 'invalid', message: 'Shop or seller name must be between 2 and 80 characters.' };
@@ -46,6 +50,7 @@ export async function submitSellerApplication(
     description,
     location,
     phone,
+    nidOrDocument,
   });
 
   return { status: 'created', application };
@@ -90,7 +95,17 @@ export async function reviewSellerApplication(
   }
 
   if (decision === 'approved') {
-    await userRepository.updateUserRole(application.userId, 'seller');
+    await userRepository.updateUserRole(application.userId, 'seller', 'approved');
+    await userRepository.updateUserProfile(application.userId, {
+      businessName: application.shopName,
+      businessDescription: application.description,
+      phone: application.phone,
+    });
+  } else {
+    const applicant = await userRepository.findUserById(application.userId);
+    if (applicant?.role === 'seller') {
+      await userRepository.updateUserRole(application.userId, 'user', 'rejected');
+    }
   }
 
   return { status: 'updated', application };

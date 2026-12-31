@@ -65,6 +65,15 @@ export async function getSellerListings(sellerId: string) {
   return catalogRepository.listListingsBySeller(sellerId);
 }
 
+export async function getSellerListingById(id: string, user: SessionUserInfo) {
+  const existing = await catalogRepository.getListingAnyStatus(id);
+  if (!existing) return { status: 'not_found' as const };
+  if (user.role !== 'admin' && existing.sellerId !== user.id) {
+    return { status: 'forbidden' as const };
+  }
+  return { status: 'found' as const, listing: existing };
+}
+
 export async function submitListing(user: SessionUserInfo, body: Record<string, unknown>) {
   const parsed = sanitizeListingInput(body);
   if ('error' in parsed) {
@@ -186,6 +195,7 @@ export default {
   getPublicListing,
   listPublicCategories,
   getSellerListings,
+  getSellerListingById,
   submitListing,
   editSellerListing,
   removeSellerListing,
