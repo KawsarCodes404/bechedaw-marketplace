@@ -214,12 +214,16 @@ export function SiteHeader() {
 
 export function SiteFooter() {
   const [subscribed, setSubscribed] = useState(false);
+  const [shareUrl, setShareUrl] = useState('');
+  useEffect(() => { setShareUrl(window.location.origin); }, []);
   return (
     <footer className="footer">
       <div className="container footer-grid">
         <div>
           <Brand />
           <p>A community marketplace for giving good things a second life.</p>
+          <a className="footer-contact" href="mailto:hello@bechedaw.com">hello@bechedaw.com</a>
+          {shareUrl && <div className="footer-social"><a href={`https://x.com/intent/post?url=${encodeURIComponent(shareUrl)}`} target="_blank" rel="noreferrer" aria-label="Share Bechedaw on X">𝕏</a><a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`} target="_blank" rel="noreferrer" aria-label="Share Bechedaw on Facebook">f</a></div>}
         </div>
         <div>
           <h3>Explore</h3>
@@ -253,7 +257,7 @@ export function SiteFooter() {
               <ArrowRight size={18} />
             </button>
           </form>
-          {subscribed && <small>Subscribed.</small>}
+          {subscribed && <small>Newsletter signup preview. Email delivery is not enabled.</small>}
         </div>
       </div>
       <div className="container footer-bottom">© {new Date().getFullYear()} Bechedaw.com</div>

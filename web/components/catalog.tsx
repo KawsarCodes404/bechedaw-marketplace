@@ -25,26 +25,29 @@ export function Home() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [items, setItems] = useState<Listing[] | null>(null);
   const [error, setError] = useState('');
+  const [testimonials, setTestimonials] = useState<Review[]>([]);
   useEffect(() => {
     Promise.all([api<Category[]>('/api/categories'),api<Catalog>('/api/listings?limit=4&featured=true')]).then(([c,l]) => {setCategories(c);setItems(l.items);}).catch(() => setError('The marketplace could not be loaded. Please refresh to try again.'));
   }, []);
+  useEffect(() => { api<{ data: Review[] }>('/api/testimonials').then(result => setTestimonials(result.data)).catch(() => {}); }, []);
   return <main>
     <div className="container"><motion.section className="hero" initial={reducedMotion ? false : {opacity:0.9}} animate={{opacity:1}} transition={{duration:0.35}}>
-      <div className="hero-copy"><div className="hero-kicker"><Sparkles size={13}/> Bangladesh’s community marketplace</div>
+      <motion.div className="hero-copy" initial={reducedMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .45, ease: 'easeOut' }}><div className="hero-kicker"><Sparkles size={13}/> Bangladesh’s community marketplace</div>
         <h1>Good finds.<br/><span>Better stories.</span></h1>
         <p>A little pre-loved, a lot to love. Discover unique finds and give the things you love a second life.</p>
-        <div className="hero-actions"><Link href="/browse" className="button primary">Explore listings <ArrowRight size={16}/></Link><Link href="/start-selling" className="button outline">Start selling <ArrowUpRight size={15}/></Link></div>
+        <div className="hero-actions"><Link href="/start-selling" className="button primary">Start selling <ArrowUpRight size={15}/></Link><Link href="/browse" className="button outline">Explore listings <ArrowRight size={16}/></Link></div>
         <div className="community-note"><span className="avatar-stack"><i>N</i><i>A</i><i>F</i></span> Made for our community, by our community.</div>
-      </div>
-      <div className="hero-photo" aria-hidden="true"/>
+      </motion.div>
+      <div className="hero-photo" aria-hidden="true"><motion.div className="hero-photo-caption" initial={reducedMotion ? false : { opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: .25, duration: .35 }}><span><PackageCheck size={18}/></span><div><strong>Second life, local finds</strong><small>Bechedaw community</small></div></motion.div></div>
     </motion.section></div>
     <section className="container section featured-section"><div className="section-head"><div><div className="section-kicker">A few of our favorites</div><h2>Featured finds</h2><p>Great things are waiting for their next chapter.</p></div><Link className="text-link" href="/browse">View all listings <ArrowRight size={16}/></Link></div>
-      {error ? <p className="error">{error}</p> : !items ? <Skeletons/> : items.length ? <div className="listing-grid">{items.map(item => <ListingCard key={item._id} item={item}/>)}</div> : <div className="empty">No listings yet. Check back soon.</div>}</section>
+      {error ? <p className="error">{error}</p> : !items ? <Skeletons/> : items.length ? <div className="listing-grid">{items.map(item => <motion.div className="featured-card-wrap" key={item._id} whileHover={reducedMotion ? undefined : { y: -4 }} transition={{ type: 'spring', stiffness: 320, damping: 26 }}><ListingCard item={item}/></motion.div>)}</div> : <div className="empty">No listings yet. Check back soon.</div>}</section>
     <section className="section categories-section"><div className="container"><div className="section-head"><div><div className="section-kicker">Something for everyone</div><h2>Explore by category</h2><p>Find your next great find, one category at a time.</p></div><Link className="text-link" href="/categories">Browse everything <ArrowRight size={16}/></Link></div>
       {categories.length > 0 ? <CategoryStrip categories={categories}/> : error ? <p className="error">{error}</p> : <div className="category-loading"/>}</div></section>
     <section className="container section"><div className="section-head"><div><div className="section-kicker">Simple as that</div><h2>Good things go around</h2><p> A simple way to keep useful things in circulation.</p></div></div>
       <div className="steps-grid">{[[UserRound,'Create an account','Choose a buyer or seller account.'],[ShoppingBag,'Browse or list','Explore products or submit a listing for approval.'],[Wallet,'Complete payment','Confirm your delivery details at checkout.'],[CircleCheck,'Receive and review','Mark your order delivered and share feedback.']].map(([Icon,title,desc],i) => { const StepIcon = Icon as typeof UserRound; return <div className="step" key={i}><div className="step-top"><StepIcon size={23}/><span>0{i+1}</span></div><h3>{title as string}</h3><p>{desc as string}</p></div>;})}</div></section>
     <section className="container section"><div className="benefits"><h2>Why choose Bechedaw?</h2><div>{[[ShieldCheck,'Verified sellers'],[PackageCheck,'Moderated listings'],[Wallet,'Secure payments'],[Star,'Community reviews'],[Sparkles,'Shopping assistant']].map(([Icon,title],i) => {const BenefitIcon = Icon as typeof Star; return <span key={i}><BenefitIcon size={20}/>{title as string}</span>;})}</div></div></section>
+    {testimonials.length > 0 && <section className="container section"><div className="section-head"><div><h2>From the community</h2><p>Recent experiences from Bechedaw buyers.</p></div></div><div className="testimonial-grid">{testimonials.map(review => <article className="testimonial-card" key={review._id}><div className="testimonial-stars" aria-label={`${review.rating} out of 5 stars`}>{Array.from({length: 5}, (_, i) => <Star key={i} size={15} fill={i < review.rating ? 'currentColor' : 'none'}/>)}</div><blockquote>“{review.comment}”</blockquote><strong>{review.buyerName}</strong><Link className="text-link" href={`/listings/${review.listingId}`}>{review.listingTitle} <ArrowUpRight size={14}/></Link></article>)}</div></section>}
     <section className="container section"><div className="sell-banner"><div><h2>Give your good things a new home.</h2><p>Learn how to join the community as a seller.</p></div><Link className="button primary" href="/start-selling">Start selling <ArrowRight size={18}/></Link></div></section>
   </main>;
 }
