@@ -5,15 +5,19 @@ Bechedaw.com is a Bangladesh-focused, role-based community marketplace for disco
 ## Live URL
 
 - **Local Development**: [http://localhost:3000](http://localhost:3000) (API on port `5000`)
-- **Production Deployment**: Add your deployed Vercel URL here after connecting `web` and `api` environment variables.
+- **Production client**: [Bechedaw marketplace](https://bechedaw-marketplace-client.vercel.app)
+- **Production API**: [API health](https://bechedaw-marketplace-server.vercel.app/health)
+- **Repository**: [GitHub](https://github.com/KawsarCodes404/bechedaw-marketplace)
 
 ## Test Credentials (Seeded via `npm run seed --prefix api -- --with-users`)
 
-| Role | Email | Password |
+| Role | Email | Local password setting |
 | --- | --- | --- |
-| **Admin** | `admin@bechedaw.local` | `AdminPass123!` |
-| **Approved Seller** | `seller@bechedaw.local` | `SellerPass123!` |
-| **Buyer (User)** | `buyer@bechedaw.local` | `BuyerPass123!` |
+| **Admin** | `admin@bechedaw.local` | `SEED_ADMIN_PASSWORD` |
+| **Approved Seller** | `seller@bechedaw.local` | `SEED_SELLER_PASSWORD` |
+| **Buyer (User)** | `buyer@bechedaw.local` | `SEED_BUYER_PASSWORD` |
+
+Use the locally configured values for these demonstration accounts. Existing accounts retain their original passwords.
 
 ## Key Features
 
@@ -28,15 +32,16 @@ Bechedaw.com is a Bangladesh-focused, role-based community marketplace for disco
   - Server-side MongoDB queries for search (`q`), category, condition, location, min/max price, sorting (`newest`, `price-asc`, `price-desc`, `popular`), and pagination.
   - Seller listing CRUD (`/dashboard/seller/listings`, `/listings/create`, `/listings/[id]/edit`) with admin approval/feature moderation and category protection against deleting categories with attached listings.
 - **Orders & SSLCommerz Payment Verification**:
-  - Server-derived BDT pricing, SSLCommerz initiation (`/api/payments/init`), server-side `val_id` validation (`/api/payments/success` & `/api/payments/ipn`), duplicate prevention, atomic order/listing updates, and downloadable HTML receipts.
+  - Server-derived BDT pricing, SSLCommerz initiation (`/api/payments/init`), server-side `val_id` validation (`/api/payments/success` & `/api/payments/ipn`), duplicate prevention, atomic order/listing updates, and downloadable PDF receipts.
 - **Reviews, Reports, Wishlist & AI Shopping Assistant**:
   - One review per delivered order, dynamic homepage testimonials (`/api/testimonials`), listing reports, account-persisted wishlist, and **Bechedaw Assistant** powered by Google Gemini with FAQ matching and catalog fallback.
 - **Persistent Role-Based Dashboards & MongoDB Aggregations**:
   - `/dashboard/user`, `/dashboard/seller`, and `/dashboard/admin` powered by MongoDB aggregation pipelines (`$match`, `$group`, `$lookup`, `$facet`, `$sort`).
+  - Monthly activity charts, recent activity, order timelines and dashboard filters.
 
 ## NPM Packages Used
 
-- **Client (`web`)**: `next`, `react`, `react-dom`, `better-auth`, `motion`, `lucide-react`, `tailwindcss`, `@tailwindcss/postcss`, `typescript`
+- **Client (`web`)**: `next`, `react`, `react-dom`, `better-auth`, `motion`, `lucide-react`, `jspdf`, `tailwindcss`, `@tailwindcss/postcss`, `typescript`
 - **Server (`api`)**: `express`, `mongodb`, `better-auth`, `sslcommerz-lts`, `@google/genai`, `dotenv`, `tsx`, `typescript`
 
 ## Run Locally
