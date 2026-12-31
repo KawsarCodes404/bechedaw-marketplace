@@ -1,5 +1,11 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { XCircle } from 'lucide-react';
+
+export const metadata: Metadata = {
+  title: 'Payment Cancelled | Bechedaw',
+  description: 'Checkout was cancelled before payment completed.',
+};
 
 export default async function PaymentCancelPage({
   searchParams,

@@ -1,5 +1,11 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AlertCircle } from 'lucide-react';
+
+export const metadata: Metadata = {
+  title: 'Payment Failed | Bechedaw',
+  description: 'SSLCommerz payment could not be verified.',
+};
 
 export default async function PaymentFailurePage({
   searchParams,

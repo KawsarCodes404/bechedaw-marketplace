@@ -1,7 +1,13 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CircleCheck } from 'lucide-react';
 import { price, type Order } from '../../../lib/api';
 import { fetchApi } from '../../../lib/session';
+
+export const metadata: Metadata = {
+  title: 'Payment Verified | Bechedaw',
+  description: 'Server-verified SSLCommerz payment confirmation.',
+};
 
 async function loadVerifiedOrder(orderId?: string): Promise<Order | null> {
   if (!orderId) return null;
