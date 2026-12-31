@@ -1,0 +1,11 @@
+.button { display: inline-flex; align-items: center; gap: 4px; color: var(--green); border: 1px solid var(--line); border-radius: 8px; background: white; font-size: 11px; padding: 5px 8px; font-weight: 700; }
+.button[aria-pressed=true] { background: #e1ede8; border-color: var(--green); }
+.tray { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 10px 14px; margin: 0 0 14px; border-radius: 10px; background: #e1ede8; color: var(--deep); }
+.tray span { margin-right: auto; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.card { display: flex; flex-direction: column; gap: 10px; padding: 16px; background: white; border: 1px solid var(--line); border-radius: 14px; }
+.card img { width: 100%; aspect-ratio: 1.5; object-fit: cover; border-radius: 9px; }
+.card h2 { font-size: 20px; }.card strong { color: var(--green); }
+.card dl { margin: 0; }.card dt { color: var(--muted); font-size: 12px; margin-top: 8px; }.card dd { margin: 0; }
+.card button { align-self: flex-start; }
+@media (max-width: 650px) { .grid { grid-template-columns: 1fr; } }

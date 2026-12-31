@@ -47,6 +47,7 @@ import { ActiveFilters } from './active-filters';
 import { RelatedListings } from './related-listings';
 import { RecentListings } from './recent-listings';
 import { rememberListing } from '../lib/recent-listings';
+import { CompareButton, CompareTray } from './comparison';
 
 const icons: Record<string, typeof Headphones> = {
   electronics: Headphones,
@@ -128,6 +129,7 @@ export function ListingCard({ item, index = 0 }: { item: Listing; index?: number
       >
         <Heart size={18} fill={saved ? 'currentColor' : 'none'} />
       </button>
+      <div className="card-compare"><CompareButton id={item._id}/></div>
     </motion.article>
   );
 }
@@ -496,6 +498,7 @@ export function Browse() {
         </form>
 
         <section className="browse-results">
+          <CompareTray/>
           <div className="results-head">
             <span>{loading ? 'Loading listings' : (catalog?.total || 0) + ' listings found'}</span>
             <select

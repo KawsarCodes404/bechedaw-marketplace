@@ -76,3 +76,4 @@
   .dashboard { width: 100%; padding: 0; }
   .order-detail { border: 0; }
 }
+.card-compare { position: absolute; top: 52px; right: 9px; }
