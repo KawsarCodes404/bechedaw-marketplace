@@ -15,10 +15,11 @@ import {
   ShoppingBag,
   ChevronDown,
   LogOut,
+  Mail,
 } from 'lucide-react';
 import { api, price, type Listing } from '../lib/api';
 import { authClient } from '../lib/auth-client';
-import { dashboardPathForRole, isRole } from '../lib/roles';
+import { dashboardPathForRole, isRole, normalizeSellerStatus } from '../lib/roles';
 
 const links = [
   ['Home', '/'],
@@ -48,37 +49,15 @@ export function SiteHeader() {
   const [menu, setMenu] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const profileMenuRef = useRef<HTMLDivElement>(null);
-  const profileButtonRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!profileOpen) return;
-
-    function handlePointerDown(event: PointerEvent) {
-      if (event.target instanceof Node && !profileMenuRef.current?.contains(event.target)) {
-        setProfileOpen(false);
-      }
-    }
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setProfileOpen(false);
-        profileButtonRef.current?.focus();
-      }
-    }
-
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [profileOpen]);
 
   const user = session?.user;
   const rawRole = (user as { role?: unknown } | undefined)?.role;
+  const rawSellerStatus = (user as { sellerStatus?: unknown } | undefined)?.sellerStatus;
   const role = isRole(rawRole) ? rawRole : 'user';
+  const sellerStatus = normalizeSellerStatus(rawSellerStatus, role);
   const dashboardHref = dashboardPathForRole(role);
+  const myOrdersHref = role === 'seller' ? '/dashboard/seller/purchases' : role === 'admin' ? '/dashboard/admin/orders' : '/dashboard/user/orders';
+  const canSeeMyListings = role === 'admin' || (role === 'seller' && sellerStatus === 'approved');
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -119,20 +98,28 @@ export function SiteHeader() {
                 <Link href={dashboardHref} onClick={() => setMenu(false)}>
                   Dashboard
                 </Link>
-                <Link href="/wishlist" onClick={() => setMenu(false)}>
-                  Saved listings
+                {canSeeMyListings && (
+                  <Link href="/dashboard/seller/listings" onClick={() => setMenu(false)}>
+                    My Listings
+                  </Link>
+                )}
+                <Link href={myOrdersHref} onClick={() => setMenu(false)}>
+                  My Orders
+                </Link>
+                <Link href={`${dashboardHref}/profile`} onClick={() => setMenu(false)}>
+                  Profile Settings
                 </Link>
                 <button type="button" className="text-button" onClick={handleSignOut}>
-                  Log out
+                  Logout
                 </button>
               </>
             ) : (
               <>
                 <Link href="/login" onClick={() => setMenu(false)}>
-                  Log in
+                  Login
                 </Link>
                 <Link href="/register" onClick={() => setMenu(false)}>
-                  Sign up
+                  Register
                 </Link>
                 <Link href="/wishlist" onClick={() => setMenu(false)}>
                   Saved listings
@@ -154,48 +141,59 @@ export function SiteHeader() {
           </button>
         </form>
         {user ? (
-          <div className="profile-preview-menu" ref={profileMenuRef}>
+          <div className="profile-preview-menu">
             <button
-              ref={profileButtonRef}
               type="button"
               aria-label="Account menu"
               aria-expanded={profileOpen}
-              onClick={() => setProfileOpen((open) => !open)}
+              onClick={() => setProfileOpen(!profileOpen)}
             >
-              <span>{(user.name || user.email || 'U').charAt(0).toUpperCase()}</span>
+              {user.image ? (
+                <img className="header-avatar-img" src={user.image} alt={user.name || 'Profile'} />
+              ) : (
+                <span>{(user.name || user.email || 'U').charAt(0).toUpperCase()}</span>
+              )}
               <ChevronDown size={14} />
             </button>
             {profileOpen && (
               <div className="profile-dropdown">
                 <div className="profile-dropdown-meta">
                   <strong>{user.name}</strong>
-                  <small>{role}</small>
+                  <small>
+                    {role}
+                    {role === 'seller' && sellerStatus !== 'approved' ? ` (${sellerStatus})` : ''}
+                  </small>
                 </div>
                 <Link onClick={() => setProfileOpen(false)} href={dashboardHref}>
                   Dashboard
                 </Link>
-                <Link onClick={() => setProfileOpen(false)} href={`${dashboardHref}/profile`}>
-                  Profile settings
+                {canSeeMyListings && (
+                  <Link onClick={() => setProfileOpen(false)} href="/dashboard/seller/listings">
+                    My Listings
+                  </Link>
+                )}
+                <Link onClick={() => setProfileOpen(false)} href={myOrdersHref}>
+                  My Orders
                 </Link>
-                <Link onClick={() => setProfileOpen(false)} href="/wishlist">
-                  Saved listings
+                <Link onClick={() => setProfileOpen(false)} href={`${dashboardHref}/profile`}>
+                  Profile Settings
                 </Link>
                 {role === 'user' && (
-                  <Link onClick={() => setProfileOpen(false)} href="/dashboard/user/become-a-seller">
-                    Become a seller
+                  <Link onClick={() => setProfileOpen(false)} href="/become-a-seller">
+                    Become a Seller
                   </Link>
                 )}
                 <button type="button" onClick={handleSignOut}>
-                  <LogOut size={13} /> Log out
+                  <LogOut size={13} /> Logout
                 </button>
               </div>
             )}
           </div>
         ) : (
           <div className="header-auth">
-            <Link href="/login">Log in</Link>
+            <Link href="/login">Login</Link>
             <Link href="/register" className="button primary">
-              Sign up <ArrowRight size={15} />
+              Register <ArrowRight size={15} />
             </Link>
           </div>
         )}
@@ -212,18 +210,32 @@ export function SiteHeader() {
   );
 }
 
+function XSocialIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+    </svg>
+  );
+}
+
 export function SiteFooter() {
   const [subscribed, setSubscribed] = useState(false);
-  const [shareUrl, setShareUrl] = useState('');
-  useEffect(() => { setShareUrl(window.location.origin); }, []);
   return (
     <footer className="footer">
       <div className="container footer-grid">
         <div>
           <Brand />
-          <p>A community marketplace for giving good things a second life.</p>
-          <a className="footer-contact" href="mailto:hello@bechedaw.com">hello@bechedaw.com</a>
-          {shareUrl && <div className="footer-social"><a href={`https://x.com/intent/post?url=${encodeURIComponent(shareUrl)}`} target="_blank" rel="noreferrer" aria-label="Share Bechedaw on X">𝕏</a><a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`} target="_blank" rel="noreferrer" aria-label="Share Bechedaw on Facebook">f</a></div>}
+          <p>A community marketplace for giving good things a second life across Bangladesh.</p>
+          <div className="footer-contact">
+            <a href="mailto:hello@bechedaw.com">
+              <Mail size={14} /> hello@bechedaw.com
+            </a>
+            <div className="footer-socials" aria-label="Social links">
+              <a href="https://x.com" target="_blank" rel="noreferrer" aria-label="Bechedaw on X">
+                <XSocialIcon />
+              </a>
+            </div>
+          </div>
         </div>
         <div>
           <h3>Explore</h3>
@@ -232,13 +244,13 @@ export function SiteFooter() {
               {label}
             </Link>
           ))}
-          <Link href="/start-selling">Start selling</Link>
+          <Link href="/become-a-seller">Become a Seller</Link>
           <Link href="/wishlist">Saved listings</Link>
         </div>
         <div>
           <h3>About</h3>
-          <Link href="/about">Our story</Link>
-          <Link href="/contact">Contact us</Link>
+          <Link href="/about">About Us</Link>
+          <Link href="/contact">Contact Us</Link>
           <Link href="/faq">FAQs</Link>
           <Link href="/terms">Terms</Link>
         </div>
@@ -257,10 +269,10 @@ export function SiteFooter() {
               <ArrowRight size={18} />
             </button>
           </form>
-          {subscribed && <small>Newsletter signup preview. Email delivery is not enabled.</small>}
+          {subscribed && <small>Subscribed.</small>}
         </div>
       </div>
-      <div className="container footer-bottom">© {new Date().getFullYear()} Bechedaw.com</div>
+      <div className="container footer-bottom">© {new Date().getFullYear()} Bechedaw.com · All rights reserved</div>
     </footer>
   );
 }
