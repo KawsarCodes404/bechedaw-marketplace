@@ -44,6 +44,7 @@ import {
 import { Location } from './site';
 import { ListingGallery } from './listing-gallery';
 import { ActiveFilters } from './active-filters';
+import { RelatedListings } from './related-listings';
 
 const icons: Record<string, typeof Headphones> = {
   electronics: Headphones,
@@ -674,6 +675,7 @@ export function Detail({ id }: { id: string }) {
               ))
             )}
           </section>
+          <RelatedListings key={item._id} category={item.categoryId} currentId={item._id}/>
         </>
       )}
     </main>
