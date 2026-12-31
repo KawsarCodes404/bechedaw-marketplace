@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isRole, isSellerOrAdmin } from '../src/lib/roles.js';
 import { completePayment, resolveClientBaseUrl } from '../src/modules/payments/payment.service.js';
+import { validatePasswordStrength } from '../src/modules/identity/auth.js';
 import { env, getSslCommerzConfig } from '../src/config/env.js';
 
 test('role helpers accept only valid marketplace roles', () => {
@@ -40,4 +41,11 @@ test('resolveClientBaseUrl allows trusted web origins and blocks untrusted or AP
   assert.equal(resolveClientBaseUrl('https://evil.example.com'), env.clientHostUrl);
   assert.equal(resolveClientBaseUrl(env.serverHostUrl), env.clientHostUrl);
   assert.equal(resolveClientBaseUrl(undefined), env.clientHostUrl);
+});
+
+test('validatePasswordStrength enforces minimum 6 chars with uppercase and lowercase', () => {
+  assert.ok(validatePasswordStrength('Ab1'));
+  assert.ok(validatePasswordStrength('lowercase1'));
+  assert.ok(validatePasswordStrength('UPPERCASE1'));
+  assert.equal(validatePasswordStrength('Pass12'), null);
 });
