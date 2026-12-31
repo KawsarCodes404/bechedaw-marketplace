@@ -45,6 +45,8 @@ import { Location } from './site';
 import { ListingGallery } from './listing-gallery';
 import { ActiveFilters } from './active-filters';
 import { RelatedListings } from './related-listings';
+import { RecentListings } from './recent-listings';
+import { rememberListing } from '../lib/recent-listings';
 
 const icons: Record<string, typeof Headphones> = {
   electronics: Headphones,
@@ -374,6 +376,7 @@ export function Home() {
           </Link>
         </motion.div>
       </section>
+      <RecentListings/>
     </main>
   );
 }
@@ -556,6 +559,8 @@ export function Detail({ id }: { id: string }) {
   const [reportDetails, setReportDetails] = useState('');
   const [reportBusy, setReportBusy] = useState(false);
   const { ids, toggle } = useWishlist();
+
+  useEffect(() => { if (item) rememberListing(item); }, [item]);
 
   useEffect(() => {
     api<Listing>('/api/listings/' + encodeURIComponent(id))
