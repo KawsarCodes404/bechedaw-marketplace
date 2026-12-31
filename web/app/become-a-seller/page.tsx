@@ -1,7 +1,13 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { getServerSession } from '../../lib/session';
+
+export const metadata: Metadata = {
+  title: 'Become a Seller | Bechedaw',
+  description: 'Apply for a verified seller account on Bechedaw.',
+};
 
 export default async function BecomeASellerPage() {
   const user = await getServerSession();

@@ -1,5 +1,11 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ShieldAlert, ArrowLeft } from 'lucide-react';
+
+export const metadata: Metadata = {
+  title: 'Unauthorized Access | Bechedaw',
+  description: 'Role-based access restriction notice.',
+};
 
 export default function UnauthorizedPage() {
   return (
