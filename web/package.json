@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "better-auth": "^1.7.32",
+    "jspdf": "^4.2.1",
     "lucide-react": "^0.468.0",
     "motion": "^12.0.0",
     "next": "^16.0.0",

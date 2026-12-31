@@ -121,11 +121,13 @@ export type DashboardAnalytics = {
     total: number;
     statuses: { _id: string; count: number }[];
     categories: { _id: string; name?: string; count: number }[];
+    monthly: { _id: string | null; count: number }[];
   };
   orders: {
     total: number;
     revenue: number;
     statuses: { _id: string; count: number }[];
+    monthly: { _id: string | null; count: number; revenue?: number }[];
   };
   applications: { _id: string; count: number }[];
   users: ({ _id: string | null; count: number } | { wishlistCount: number })[];

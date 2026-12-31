@@ -1,6 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   AlertCircle,
   Check,
@@ -14,6 +16,11 @@ import {
   Users,
   Wallet,
   X,
+  Pencil,
+  ArrowUpRight,
+  Printer,
+  Search,
+  Bell,
 } from 'lucide-react';
 import {
   api,
@@ -29,14 +36,15 @@ import {
   type UserProfile,
 } from '../lib/api';
 import type { Role } from '../lib/roles';
+import { downloadReceipt } from '../lib/receipt';
 
 const MENUS: Record<Role, string[]> = {
   user: ['Overview', 'My orders', 'Wishlist', 'My reviews', 'Profile', 'Become a seller'],
   seller: ['Overview', 'My listings', 'Sales', 'Purchases', 'Profile'],
-  admin: ['Overview', 'Users', 'Seller applications', 'Listings', 'Categories', 'Orders', 'Payments', 'Reviews', 'Reports', 'Profile'],
+  admin: ['Overview', 'Users', 'Sellers', 'Listings', 'Categories', 'Orders', 'Transactions', 'Reviews', 'Reports', 'Profile'],
 };
 
-const toSlug = (label: string) => label.toLowerCase().replaceAll(' ', '-');
+const toSlug = (label: string) => ({ 'My orders': 'orders', 'My listings': 'listings', 'My reviews': 'reviews', 'Become a seller': 'become-seller' }[label] || label.toLowerCase().replaceAll(' ', '-'));
 
 function toast(message: string) {
   window.dispatchEvent(new CustomEvent('bechedaw-toast', { detail: message }));
@@ -61,14 +69,27 @@ function getWishlistCount(analytics: DashboardAnalytics | null) {
 export function DashboardClient({
   role,
   section,
+  detail,
+  action,
   userName,
 }: {
   role: Role;
   section?: string;
+  detail?: string;
+  action?: string;
   userName: string;
 }) {
   const menu = MENUS[role];
-  const current = menu.find((label) => toSlug(label) === section) || 'Overview';
+  const current = menu.find((label) => toSlug(label) === section) || (section === 'seller-applications' ? 'Sellers' : section === 'payments' ? 'Transactions' : section === 'my-listings' ? 'My listings' : section === 'my-orders' ? 'My orders' : section === 'my-reviews' ? 'My reviews' : section === 'become-a-seller' ? 'Become a seller' : 'Overview');
+  const router = useRouter();
+  const reducedMotion = useReducedMotion();
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [paymentFilter, setPaymentFilter] = useState('all');
+  const [dateFilter, setDateFilter] = useState('');
+  const [listingSort, setListingSort] = useState('newest');
+  const [editingCategory, setEditingCategory] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Listing | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -104,13 +125,25 @@ export function DashboardClient({
     categoryId: 'electronics',
     condition: 'like-new',
     location: 'Dhaka',
-    image: '/images/chair.jpg',
+    image: '',
   });
 
   const [appDraft, setAppDraft] = useState({ shopName: '', description: '', location: 'Dhaka', phone: '' });
   const [catDraft, setCatDraft] = useState({ name: '', description: '', image: '/images/chair.jpg' });
   const [profileDraft, setProfileDraft] = useState({ name: userName, phone: '', address: '', image: '' });
   const [busy, setBusy] = useState(false);
+  const editingListing = role === 'seller' && current === 'My listings' && action === 'edit' ? myListings.find(item => item._id === detail) : undefined;
+
+  useEffect(() => { setSearch(''); setFilter('all'); setPaymentFilter('all'); setDateFilter(''); setListingSort('newest'); }, [section]);
+  useEffect(() => {
+    if (editingListing) {
+      setListingDraft({ title: editingListing.title, description: editingListing.description, price: String(editingListing.price), categoryId: editingListing.categoryId, condition: editingListing.condition, location: editingListing.location, image: editingListing.images.join('\n') });
+      setListingFormOpen(true);
+    } else if (role === 'seller' && current === 'My listings') {
+      setListingFormOpen(detail === 'create');
+      if (detail === 'create') setListingDraft({ title: '', description: '', price: '', categoryId: categories[0]?._id || 'electronics', condition: 'like-new', location: 'Dhaka', image: '' });
+    }
+  }, [editingListing, detail, role, current, categories]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -143,14 +176,16 @@ export function DashboardClient({
         setMyReviews(rev.data);
         setApplications(apps.data);
       } else if (role === 'seller') {
-        const [list, sls, ord] = await Promise.all([
+        const [list, sls, ord, rev] = await Promise.all([
           api<{ data: Listing[] }>('/api/seller/listings'),
           api<{ data: Order[] }>('/api/orders/sales'),
           api<{ data: Order[] }>('/api/orders/mine'),
+          api<{ data: Review[] }>('/api/reviews/mine'),
         ]);
         setMyListings(list.data);
         setSales(sls.data);
         setOrders(ord.data);
+        setMyReviews(rev.data);
       } else if (role === 'admin') {
         const [u, apps, list, allCats, ord, pays, revs, reps] = await Promise.all([
           api<{ data: UserProfile[] }>('/api/admin/users'),
@@ -222,13 +257,13 @@ export function DashboardClient({
   async function handleCreateListing(e: FormEvent) {
     e.preventDefault();
     await runAction(async () => {
-      await api('/api/seller/listings', {
-        method: 'POST',
+      await api(editingListing ? `/api/seller/listings/${editingListing._id}` : '/api/seller/listings', {
+        method: editingListing ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...listingDraft,
           price: Number(listingDraft.price),
-          images: [listingDraft.image.trim() || '/images/chair.jpg'],
+          images: listingDraft.image.split('\n').map(value => value.trim()).filter(Boolean).slice(0, 6),
         }),
       });
       setListingDraft({
@@ -238,10 +273,11 @@ export function DashboardClient({
         categoryId: categories[0]?._id || 'electronics',
         condition: 'like-new',
         location: 'Dhaka',
-        image: '/images/chair.jpg',
+        image: '',
       });
       setListingFormOpen(false);
-    }, 'Listing submitted for review');
+      router.push('/dashboard/seller/listings');
+    }, editingListing ? 'Listing updated and submitted for review' : 'Listing submitted for review');
   }
 
   async function handleCreateCategory(e: FormEvent) {
@@ -326,6 +362,16 @@ export function DashboardClient({
     count: orderStatusMap.get(s) || 0,
   }));
   const maxBar = Math.max(1, ...statusBars.map((b) => b.count));
+  const matches = (value: string, status?: string) => value.toLowerCase().includes(search.trim().toLowerCase()) && (filter === 'all' || status === filter);
+  const selectedOrder = detail && (current === 'My orders' || current === 'Purchases' || current === 'Orders')
+    ? (role === 'admin' ? allOrders : orders).find(order => order._id === detail) : undefined;
+  const activity = role === 'admin'
+    ? applications.filter(app => app.status === 'pending').map(app => ({ id: app._id, title: `Seller application from ${app.shopName}`, date: app.createdAt, href: '/dashboard/admin/sellers' }))
+    : [
+        ...applications.map(app => ({ id: app._id, title: `Seller application ${app.status}`, date: app.createdAt, href: '/dashboard/user/become-seller' })),
+        ...myListings.filter(item => item.status === 'approved' || item.status === 'rejected').map(item => ({ id: item._id, title: `${item.title} · ${item.status}`, date: item.createdAt, href: '/dashboard/seller/listings' })),
+        ...(role === 'seller' ? sales : orders).map(order => ({ id: order._id, title: `${order.listingTitle} · ${order.status}`, date: order.createdAt, href: `/dashboard/${role}/${role === 'seller' ? 'sales' : 'orders'}` })),
+      ];
 
   return (
     <main className="container page dashboard">
@@ -348,6 +394,7 @@ export function DashboardClient({
 
       <div className="dashboard-layout">
         <aside className="dashboard-menu">
+          <div className="dashboard-menu-label">Workspace</div>
           {menu.map((item) => (
             <Link
               className={item === current ? 'selected' : ''}
@@ -362,10 +409,10 @@ export function DashboardClient({
         <section>
           <div className="section-head compact-head">
             <h2>{current}</h2>
-            {role === 'seller' && current === 'My listings' && (
-              <button className="button primary" onClick={() => setListingFormOpen((v) => !v)}>
-                <Plus size={15} /> {listingFormOpen ? 'Close form' : 'New listing'}
-              </button>
+            {role === 'seller' && current === 'My listings' && !detail && (
+              <Link className="button primary" href="/dashboard/seller/listings/create">
+                <Plus size={15} /> New listing
+              </Link>
             )}
           </div>
 
@@ -374,7 +421,7 @@ export function DashboardClient({
               <LoaderCircle className="spin" size={18} /> Loading dashboard…
             </div>
           ) : current === 'Overview' ? (
-            <>
+            <motion.div initial={reducedMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
               <div className="stat-grid">
                 {statCards.map(([label, value, IconComp]) => {
                   const Icon = IconComp as typeof ShoppingBag;
@@ -406,6 +453,14 @@ export function DashboardClient({
                 </div>
               )}
 
+              <ActivityTrends analytics={analytics} reducedMotion={!!reducedMotion} role={role}/>
+
+              <div className="dashboard-box"><h3 className="activity-title"><Bell size={17}/> Recent activity</h3>
+                {activity.length ? activity.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map(event => <div className="sample-row" key={event.id}><div><Link className="text-link" href={event.href}>{event.title}</Link><small>{new Date(event.date).toLocaleDateString('en-GB')}</small></div></div>) : <p className="muted-copy">Your recent marketplace updates will appear here.</p>}
+              </div>
+
+              {role === 'user' && <div className="dashboard-box"><h3>Recent reviews</h3>{myReviews.length ? myReviews.slice(0, 3).map(review => <div className="sample-row" key={review._id}><div><strong>{review.listingTitle}</strong><small>{review.comment}</small></div><span>{review.rating}/5</span></div>) : <p className="muted-copy">Reviews you leave after delivery will appear here.</p>}</div>}
+
               <div className="dashboard-box">
                 <h3>
                   {role === 'admin' ? 'Recent orders' : role === 'seller' ? 'Recent sales' : 'Recent orders'}
@@ -425,7 +480,7 @@ export function DashboardClient({
                   <p className="muted-copy">No orders recorded yet.</p>
                 )}
               </div>
-            </>
+            </motion.div>
           ) : current === 'Profile' ? (
             <form className="dashboard-box profile-preview" onSubmit={handleSaveProfile}>
               <h3>Your profile</h3>
@@ -541,6 +596,13 @@ export function DashboardClient({
                 </div>
               )}
             </div>
+          ) : detail && ['My orders', 'Purchases', 'Orders'].includes(current) && !selectedOrder ? (
+            <div className="dashboard-box"><p>Order not found.</p><Link className="text-link" href={`/dashboard/${role}/${toSlug(current)}`}>Back to orders</Link></div>
+          ) : selectedOrder ? (
+            <OrderDetails order={selectedOrder} backHref={`/dashboard/${role}/${toSlug(current)}`}
+              onDelivered={role !== 'admin' && selectedOrder.status === 'shipped' ? () => void runAction(() => api(`/api/orders/${selectedOrder._id}/status`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'delivered' }) }).then(() => {}), 'Marked delivered') : undefined}
+              onReview={role !== 'admin' && selectedOrder.status === 'delivered' && !myReviews.some(review => review.orderId === selectedOrder._id) ? () => setReviewOrder(selectedOrder) : undefined}
+              busy={busy}/>
           ) : current === 'My orders' || current === 'Purchases' ? (
             <div className="dashboard-box">
               <h3>{current}</h3>
@@ -559,6 +621,7 @@ export function DashboardClient({
                     </div>
                     <span className={'status-pill status-' + order.status}>{order.status}</span>
                     <div className="row-actions">
+                      <Link className="listing-edit-link" href={`/dashboard/${role}/${toSlug(current)}/${order._id}`}>Details <ArrowUpRight size={14}/></Link>
                       {order.status === 'pending' && (
                         <>
                           <button disabled={busy} onClick={() => handlePayOrder(order._id)}>
@@ -566,8 +629,9 @@ export function DashboardClient({
                           </button>
                           <button
                             disabled={busy}
-                            onClick={() =>
-                              runAction(
+                            onClick={() => {
+                              if (!window.confirm('Cancel this order?')) return;
+                              void runAction(
                                 () =>
                                   api(`/api/orders/${order._id}/status`, {
                                     method: 'PATCH',
@@ -575,8 +639,8 @@ export function DashboardClient({
                                     body: JSON.stringify({ status: 'cancelled' }),
                                   }).then(() => {}),
                                 'Order cancelled'
-                              )
-                            }
+                              );
+                            }}
                           >
                             Cancel
                           </button>
@@ -660,13 +724,16 @@ export function DashboardClient({
             </div>
           ) : current === 'My listings' ? (
             <>
+              {action === 'edit' && !editingListing && <div className="dashboard-box">Listing not found. <Link className="text-link" href="/dashboard/seller/listings">Back to listings</Link></div>}
               {listingFormOpen && (
                 <form className="dashboard-box profile-preview" onSubmit={handleCreateListing}>
-                  <h3>Submit a new listing</h3>
+                  <h3>{editingListing ? 'Edit listing' : 'Submit a new listing'}</h3>
                   <label>
                     Title
                     <input
                       required
+                      minLength={3}
+                      maxLength={120}
                       value={listingDraft.title}
                       onChange={(e) => setListingDraft((p) => ({ ...p, title: e.target.value }))}
                       placeholder="e.g. Mechanical Keyboard"
@@ -676,6 +743,8 @@ export function DashboardClient({
                     Description
                     <textarea
                       required
+                      minLength={10}
+                      maxLength={2000}
                       rows={3}
                       value={listingDraft.description}
                       onChange={(e) => setListingDraft((p) => ({ ...p, description: e.target.value }))}
@@ -729,16 +798,19 @@ export function DashboardClient({
                     </label>
                   </div>
                   <label>
-                    Image URL
-                    <input
+                    Image URLs
+                    <textarea
+                      rows={3}
+                      required
                       value={listingDraft.image}
                       onChange={(e) => setListingDraft((p) => ({ ...p, image: e.target.value }))}
-                      placeholder="/images/laptop.jpg or https://..."
+                      placeholder="One image URL per line, up to 6"
                     />
                   </label>
                   <button className="button primary" disabled={busy}>
-                    Submit for approval
+                    {busy ? 'Saving…' : editingListing ? 'Save for review' : 'Submit for approval'}
                   </button>
+                  <Link className="text-link" href="/dashboard/seller/listings">Cancel</Link>
                 </form>
               )}
 
@@ -761,7 +833,7 @@ export function DashboardClient({
                       <div className="seller-listing-details">
                         <strong>{item.title}</strong>
                         <small>
-                          {item.categoryId} · {item.location} · {price(item.price)}
+                          {item.categoryId} · {item.location} · {price(item.price)} · {item.views} views · {new Date(item.createdAt).toLocaleDateString('en-GB')}
                         </small>
                       </div>
                       <div className="seller-listing-actions">
@@ -769,17 +841,15 @@ export function DashboardClient({
                           {item.status || 'pending'}
                         </span>
                         {item.status !== 'sold' && (
+                          <Link className="listing-edit-link" href={`/dashboard/seller/listings/${item._id}/edit`}><Pencil size={15}/> Edit</Link>
+                        )}
+                        {item.status !== 'sold' && (
                           <button
                             type="button"
                             className="seller-listing-delete"
                             aria-label={`Delete ${item.title}`}
                             disabled={busy}
-                            onClick={() =>
-                              runAction(
-                                () => api(`/api/seller/listings/${item._id}`, { method: 'DELETE' }).then(() => {}),
-                                'Listing deleted'
-                              )
-                            }
+                            onClick={() => setDeleteTarget(item)}
                           >
                             <Trash2 size={16} aria-hidden="true" /> Delete
                           </button>
@@ -831,11 +901,13 @@ export function DashboardClient({
           ) : current === 'Users' && role === 'admin' ? (
             <div className="dashboard-box">
               <h3>All users</h3>
-              {allUsers.map((u) => (
+              <DashboardFilters search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} options={['user','seller','admin']}/>
+              {allUsers.filter(u => matches(`${u.name} ${u.email}`, u.role)).map((u) => (
                 <div className="sample-row wrap-row" key={u.id}>
                   <div>
                     <strong>{u.name}</strong>
                     <small>{u.email}</small>
+                    <details className="directory-entry"><summary>Order history</summary>{allOrders.filter(order => order.buyerId === u.id).map(order => <p key={order._id}><Link className="text-link" href={`/dashboard/admin/orders/${order._id}`}>{order.orderNumber}</Link> · {price(order.amount)}</p>)}{!allOrders.some(order => order.buyerId === u.id) && <p>No orders yet.</p>}</details>
                   </div>
                   <select
                     aria-label={`Role for ${u.email}`}
@@ -861,8 +933,8 @@ export function DashboardClient({
                 </div>
               ))}
             </div>
-          ) : current === 'Seller applications' && role === 'admin' ? (
-            <div className="dashboard-box">
+          ) : current === 'Sellers' && role === 'admin' ? (
+            <><div className="dashboard-box">
               <h3>Seller applications</h3>
               {applications.length === 0 ? (
                 <p className="muted-copy">No seller applications yet.</p>
@@ -916,11 +988,22 @@ export function DashboardClient({
                   </div>
                 ))
               )}
-            </div>
+            </div><div className="dashboard-box"><h3>Seller directory</h3>
+              <DashboardFilters search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} options={['approved']}/>
+              {allUsers.filter(user => user.role === 'seller' && matches(`${user.name} ${user.email}`, 'approved')).map(user => <details className="directory-entry" key={user.id}>
+                <summary><strong>{user.name}</strong><span>{user.email}</span></summary>
+                <p>{allListings.filter(item => item.sellerId === user.id).length} listings · {allOrders.filter(order => order.sellerId === user.id).length} sales</p>
+                {allListings.filter(item => item.sellerId === user.id).map(item => <div className="sample-row" key={item._id}><strong>{item.title}</strong><span className={`status-pill status-${item.status}`}>{item.status}</span></div>)}
+                {allOrders.filter(order => order.sellerId === user.id).map(order => <div className="sample-row" key={order._id}><Link className="text-link" href={`/dashboard/admin/orders/${order._id}`}>{order.orderNumber}</Link><span>{price(order.amount)}</span></div>)}
+              </details>)}
+              {!allUsers.some(user => user.role === 'seller' && matches(`${user.name} ${user.email}`, 'approved')) && <p className="muted-copy">No matching sellers.</p>}
+            </div></>
           ) : current === 'Listings' && role === 'admin' ? (
             <div className="dashboard-box">
               <h3>Moderate listings</h3>
-              {allListings.map((item) => (
+              <DashboardFilters search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} options={['pending','approved','active','rejected','sold']}/>
+              <label className="dashboard-sort">Sort <select value={listingSort} onChange={e => setListingSort(e.target.value)}><option value="newest">Newest first</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option></select></label>
+              {allListings.filter(item => matches(`${item.title} ${item.sellerName} ${item.categoryId}`, item.status)).sort((a,b) => listingSort === 'low' ? a.price - b.price : listingSort === 'high' ? b.price - a.price : b.createdAt.localeCompare(a.createdAt)).map((item) => (
                 <div className="sample-row wrap-row" key={item._id}>
                   <div>
                     <strong>{item.title}</strong>
@@ -990,8 +1073,16 @@ export function DashboardClient({
             </div>
           ) : current === 'Categories' && role === 'admin' ? (
             <>
-              <form className="dashboard-box profile-preview" onSubmit={handleCreateCategory}>
-                <h3>Add category</h3>
+              <form className="dashboard-box profile-preview" onSubmit={e => {
+                if (!editingCategory) { void handleCreateCategory(e); return; }
+                e.preventDefault();
+                void runAction(async () => {
+                  await api(`/api/admin/categories/${editingCategory}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(catDraft) });
+                  setEditingCategory(null);
+                  setCatDraft({ name: '', description: '', image: '/images/chair.jpg' });
+                }, 'Category updated');
+              }}>
+                <h3>{editingCategory ? 'Edit category' : 'Add category'}</h3>
                 <div className="form-row-2">
                   <label>
                     Name
@@ -1019,8 +1110,9 @@ export function DashboardClient({
                   />
                 </label>
                 <button className="button primary" disabled={busy}>
-                  Create category
+                  {editingCategory ? 'Save category' : 'Create category'}
                 </button>
+                {editingCategory && <button type="button" className="button outline" onClick={() => { setEditingCategory(null); setCatDraft({ name: '', description: '', image: '/images/chair.jpg' }); }}>Cancel editing</button>}
               </form>
               <div className="dashboard-box">
                 <h3>All categories</h3>
@@ -1033,6 +1125,8 @@ export function DashboardClient({
                       </small>
                     </div>
                     <span className="status-pill">{cat.isActive === false ? 'Hidden' : 'Active'}</span>
+                    <button disabled={busy} onClick={() => { setEditingCategory(cat._id); setCatDraft({ name: cat.name, description: cat.description, image: cat.image }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Edit</button>
+                    <button disabled={busy} onClick={() => runAction(() => api(`/api/admin/categories/${cat._id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ isActive: cat.isActive === false }) }).then(() => {}), cat.isActive === false ? 'Category activated' : 'Category hidden')}>{cat.isActive === false ? 'Activate' : 'Hide'}</button>
                     <button
                       disabled={busy}
                       onClick={() =>
@@ -1051,10 +1145,12 @@ export function DashboardClient({
           ) : current === 'Orders' && role === 'admin' ? (
             <div className="dashboard-box">
               <h3>All orders</h3>
+              <DashboardFilters search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} options={['pending','paid','shipped','delivered','cancelled','refunded']}/>
+              <div className="dashboard-extra-filters"><label>Payment <select value={paymentFilter} onChange={e => setPaymentFilter(e.target.value)}><option value="all">All payments</option>{['unpaid','paid','failed','refunded'].map(status => <option key={status} value={status}>{status}</option>)}</select></label><label>Date <input type="date" value={dateFilter} onChange={e => setDateFilter(e.target.value)}/></label>{dateFilter && <button className="text-button" onClick={() => setDateFilter('')}>Clear date</button>}</div>
               {allOrders.length === 0 ? (
                 <p className="muted-copy">No orders yet.</p>
               ) : (
-                allOrders.map((order) => (
+                allOrders.filter(order => matches(`${order.orderNumber} ${order.buyerName} ${order.listingTitle}`, order.status) && (paymentFilter === 'all' || order.paymentStatus === paymentFilter) && (!dateFilter || order.createdAt.slice(0, 10) === dateFilter)).map((order) => (
                   <div className="sample-row wrap-row" key={order._id}>
                     <div>
                       <strong>{order.listingTitle}</strong>
@@ -1064,6 +1160,7 @@ export function DashboardClient({
                     </div>
                     <span className={'status-pill status-' + order.status}>{order.status}</span>
                     <div className="row-actions">
+                      <Link className="listing-edit-link" href={`/dashboard/admin/orders/${order._id}`}>Details <ArrowUpRight size={14}/></Link>
                       {order.status === 'paid' && (
                         <button
                           disabled={busy}
@@ -1105,7 +1202,7 @@ export function DashboardClient({
                 ))
               )}
             </div>
-          ) : current === 'Payments' && role === 'admin' ? (
+          ) : current === 'Transactions' && role === 'admin' ? (
             <div className="dashboard-box">
               <h3>Verified SSLCommerz payments</h3>
               {allPayments.length === 0 ? (
@@ -1251,10 +1348,67 @@ export function DashboardClient({
           </div>
         </div>
       )}
+      {deleteTarget && <div className="preview-modal" role="dialog" aria-modal="true" aria-label="Delete listing">
+        <div><button onClick={() => setDeleteTarget(null)} aria-label="Close"><X size={18}/></button>
+          <h2>Delete listing?</h2><p>Remove “{deleteTarget.title}” from your listings?</p>
+          <div className="detail-actions"><button className="button outline" onClick={() => setDeleteTarget(null)}>Keep listing</button>
+            <button className="seller-listing-delete" disabled={busy} onClick={() => { const id = deleteTarget._id; void runAction(async () => { await api(`/api/seller/listings/${id}`, { method: 'DELETE' }); setDeleteTarget(null); }, 'Listing deleted'); }}>Delete listing</button></div>
+        </div>
+      </div>}
     </main>
   );
 }
 
 function ShieldIcon({ size }: { size: number }) {
   return <Users size={size} />;
+}
+
+function DashboardFilters({ search, setSearch, filter, setFilter, options }: {
+  search: string; setSearch: (value: string) => void; filter: string; setFilter: (value: string) => void; options: string[];
+}) {
+  return <div className="dashboard-filters">
+    <label><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search this list" aria-label="Search this list"/></label>
+    <select value={filter} onChange={e => setFilter(e.target.value)} aria-label="Filter by status">
+      <option value="all">All statuses</option>{options.map(option => <option key={option} value={option}>{option}</option>)}
+    </select>
+  </div>;
+}
+
+function ActivityTrends({ analytics, reducedMotion, role }: { analytics: DashboardAnalytics | null; reducedMotion: boolean; role: Role }) {
+  const now = new Date();
+  const months = Array.from({ length: 6 }, (_, i) => {
+    const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5 + i, 1));
+    const key = date.toISOString().slice(0, 7);
+    return { key, label: date.toLocaleDateString('en', { month: 'short', timeZone: 'UTC' }), orders: analytics?.orders.monthly?.find(row => row._id === key)?.count || 0, listings: analytics?.listings.monthly?.find(row => row._id === key)?.count || 0 };
+  });
+  const max = Math.max(1, ...months.flatMap(month => [month.orders, month.listings]));
+  return <section className="dashboard-box trend-panel" aria-label="Monthly marketplace activity">
+    <div className="trend-heading"><div><h3>Activity over time</h3><p>{role === 'user' ? 'Orders by month' : 'Listings and orders by month'}</p></div><span>Last 6 months</span></div>
+    <div className="trend-legend"><span><i/> Orders</span>{role !== 'user' && <span><i/> Listings</span>}</div>
+    <div className="trend-chart">{months.map(month => <div className="trend-column" key={month.key} aria-label={`${month.label}: ${month.orders} orders, ${month.listings} listings`}>
+      <div className="trend-bars">{(role === 'user' ? [month.orders] : [month.orders, month.listings]).map((value, i) => <motion.div key={i} className={i ? 'trend-listings' : 'trend-orders'} initial={reducedMotion ? false : { scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: .45 }} style={{ height: `${Math.max(2, value / max * 100)}%` }}/>)}</div>
+      <small>{month.label}</small>
+    </div>)}</div>
+  </section>;
+}
+
+function OrderDetails({ order, backHref, onDelivered, onReview, busy }: { order: Order; backHref: string; onDelivered?: () => void; onReview?: () => void; busy: boolean }) {
+  const steps = ['pending', 'paid', 'shipped', 'delivered'];
+  const index = steps.indexOf(order.status);
+  return <div className="dashboard-box order-detail">
+    <Link className="text-link no-print" href={backHref}>← Back to orders</Link>
+    <div className="order-detail-heading"><div><p>Order {order.orderNumber}</p><h3>{order.listingTitle}</h3></div><span className={`status-pill status-${order.status}`}>{order.status}</span></div>
+    <div className="order-detail-product">{order.listingImage && <img src={order.listingImage} alt=""/>}<div><strong>{order.listingTitle}</strong><p>Seller: {order.sellerName}</p><strong>{price(order.amount)}</strong></div></div>
+    <dl className="order-facts"><div><dt>Payment</dt><dd>{order.paymentStatus}</dd></div><div><dt>Placed</dt><dd>{new Date(order.createdAt).toLocaleDateString('en-GB')}</dd></div><div><dt>Delivery address</dt><dd>{order.shippingAddress}</dd></div></dl>
+    <ol className="order-timeline">{steps.map((step, i) => <li className={i <= index ? 'complete' : ''} key={step}><span>{i <= index ? <Check size={14}/> : i + 1}</span>{step}</li>)}</ol>
+    {index < 0 && <p>Order status: {order.status}</p>}
+    <div className="detail-actions no-print">
+      {onDelivered && <button className="button primary" disabled={busy} onClick={onDelivered}>Mark as delivered</button>}
+      {onReview && <button className="button primary" onClick={onReview}>Leave a review</button>}
+    </div>
+    {order.paymentStatus === 'paid' && <div className="detail-actions no-print">
+      <button className="button outline" onClick={() => void downloadReceipt(order).catch(() => toast('Receipt could not be downloaded. Please try again.'))}>Download PDF receipt</button>
+      <button className="button outline" onClick={() => window.print()}><Printer size={16}/> Print</button>
+    </div>}
+  </div>;
 }
