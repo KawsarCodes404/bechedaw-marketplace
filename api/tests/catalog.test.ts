@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { listCatalog, getListing, getCategories } from '../src/modules/catalog/catalog.repository.js';
+import { listCatalog, getListing, getCategories, getCategorySummaries } from '../src/modules/catalog/catalog.repository.js';
 test('catalog supports pagination and featured listings', async () => {
   const first = await listCatalog({page:1,limit:4,featured:true});
   assert.equal(first.items.length,4);
@@ -19,4 +19,13 @@ test('listing details and categories are available', async () => {
   assert.ok(await getListing('listing-1'));
   assert.equal(await getListing('missing'),null);
   assert.ok((await getCategories()).length > 0);
+});
+
+test('category summaries reflect available listing counts and starting prices', async () => {
+  const summaries = await getCategorySummaries();
+  for (const summary of summaries) {
+    const catalog = await listCatalog({ page: 1, limit: 1, category: summary.categoryId, sort: 'price-asc' });
+    assert.equal(summary.count, catalog.total);
+    assert.equal(summary.lowestPrice, catalog.items[0]?.price ?? null);
+  }
 });

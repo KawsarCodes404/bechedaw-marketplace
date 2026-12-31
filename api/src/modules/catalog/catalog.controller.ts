@@ -7,6 +7,10 @@ const getCategories = async (_req: Request, res: Response) => {
   res.json(await catalogService.listPublicCategories());
 };
 
+const getCategorySummaries = async (_req: Request, res: Response) => {
+  res.json(await catalogService.getCategorySummaries());
+};
+
 const getListings = async (req: Request, res: Response) => {
   const str = (key: string) =>
     typeof req.query[key] === 'string' ? (req.query[key] as string).trim().slice(0, 100) : undefined;
@@ -207,6 +211,7 @@ const deleteAdminCategory = async (req: Request, res: Response) => {
 };
 
 export default {
+  getCategorySummaries,
   getCategories,
   getListings,
   getListingById,

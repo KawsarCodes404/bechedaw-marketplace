@@ -4,6 +4,7 @@ import catalogController from './catalog.controller.js';
 
 export const catalogRouter = Router();
 catalogRouter.get('/categories', catalogController.getCategories);
+catalogRouter.get('/category-summaries', catalogController.getCategorySummaries);
 catalogRouter.get('/listings', catalogController.getListings);
 catalogRouter.get('/listings/:id', catalogController.getListingById);
 
