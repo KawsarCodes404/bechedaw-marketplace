@@ -61,6 +61,8 @@ export async function listPublicCategories() {
   return catalogRepository.getCategories();
 }
 
+export const getCategorySummaries = catalogRepository.getCategorySummaries;
+
 export async function getSellerListings(sellerId: string) {
   return catalogRepository.listListingsBySeller(sellerId);
 }
@@ -191,6 +193,7 @@ export async function removeCategory(id: string) {
 }
 
 export default {
+  getCategorySummaries,
   browseCatalog,
   getPublicListing,
   listPublicCategories,

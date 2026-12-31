@@ -7,6 +7,21 @@ import type { CatalogQuery, CategoryDoc, Listing } from './catalog.model.js';
 const escapeRegex = (value: string) =>
   Array.from(value, (char) => ('.*+?^${}()|[]\\'.includes(char) ? String.fromCharCode(92) + char : char)).join('');
 
+export async function getCategorySummaries() {
+  const db = getDatabase();
+  if (!db) {
+    return categories.map(category => {
+      const listings = seedListings.filter(item => item.categoryId === category._id && ['approved', 'active'].includes(item.status || ''));
+      return { categoryId: category._id, count: listings.length, lowestPrice: listings.length ? Math.min(...listings.map(item => item.price)) : null };
+    });
+  }
+  return db.collection<Listing>('listings').aggregate<{ categoryId: string; count: number; lowestPrice: number }>([
+    { $match: { status: { $in: ['approved', 'active'] } } },
+    { $group: { _id: '$categoryId', count: { $sum: 1 }, lowestPrice: { $min: '$price' } } },
+    { $project: { _id: 0, categoryId: '$_id', count: 1, lowestPrice: 1 } },
+  ]).toArray();
+}
+
 export async function listCatalog(query: CatalogQuery) {
   const db = getDatabase();
   const { q, category, condition, location, min, max, sort, featured, page, limit } = query;
@@ -175,6 +190,7 @@ export async function countCategoryListings(id: string) {
 }
 
 export default {
+  getCategorySummaries,
   listCatalog,
   getListing,
   getListingAnyStatus,
