@@ -1,0 +1,5 @@
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; }
+.filters > span { color: var(--muted); font-size: 12px; font-weight: 700; }
+.filters a { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border: 1px solid #c6dfd4; border-radius: 20px; color: var(--deep); background: #e1ede8; font-size: 12px; }
+.filters a:hover { border-color: var(--green); }
+.filters .clear { border-color: transparent; background: transparent; text-decoration: underline; }

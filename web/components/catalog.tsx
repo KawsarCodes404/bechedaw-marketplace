@@ -43,6 +43,7 @@ import {
 } from '../lib/api';
 import { Location } from './site';
 import { ListingGallery } from './listing-gallery';
+import { ActiveFilters } from './active-filters';
 
 const icons: Record<string, typeof Headphones> = {
   electronics: Headphones,
@@ -509,6 +510,7 @@ export function Browse() {
               <option value="popular">Most viewed</option>
             </select>
           </div>
+          <ActiveFilters query={query} categories={categories}/>
           {loading ? (
             <Skeletons />
           ) : error ? (
