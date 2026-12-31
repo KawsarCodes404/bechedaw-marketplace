@@ -30,6 +30,10 @@ export type UserProfile = {
   name: string;
   email: string;
   role: 'user' | 'seller' | 'admin';
+  sellerStatus: 'none' | 'pending' | 'approved' | 'rejected';
+  businessName: string | null;
+  businessDescription: string | null;
+  isBanned: boolean;
   image: string | null;
   phone: string | null;
   address: string | null;
@@ -46,6 +50,7 @@ export type SellerApplication = {
   description: string;
   location: string;
   phone: string;
+  nidOrDocument?: string | null;
   status: 'pending' | 'approved' | 'rejected';
   reviewNote: string | null;
   createdAt: string;
@@ -96,6 +101,16 @@ export type Review = {
   listingTitle: string;
   sellerId: string;
   buyerId: string;
+  buyerName: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+};
+
+export type Testimonial = {
+  _id: string;
+  listingId: string;
+  listingTitle: string;
   buyerName: string;
   rating: number;
   comment: string;
