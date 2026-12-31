@@ -49,6 +49,31 @@ export function SiteHeader() {
   const [menu, setMenu] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const profileRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!profileOpen) return;
+
+    function handleOutsidePointer(event: PointerEvent) {
+      if (event.target instanceof Node && !profileRef.current?.contains(event.target)) {
+        setProfileOpen(false);
+      }
+    }
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setProfileOpen(false);
+        profileRef.current?.querySelector('button')?.focus();
+      }
+    }
+
+    document.addEventListener('pointerdown', handleOutsidePointer);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsidePointer);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [profileOpen]);
 
   const user = session?.user;
   const rawRole = (user as { role?: unknown } | undefined)?.role;
@@ -141,7 +166,7 @@ export function SiteHeader() {
           </button>
         </form>
         {user ? (
-          <div className="profile-preview-menu">
+          <div className="profile-preview-menu" ref={profileRef}>
             <button
               type="button"
               aria-label="Account menu"
