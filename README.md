@@ -2,6 +2,29 @@
 
 Bechedaw is a Bangladesh-focused community marketplace for discovering, buying, and selling pre-owned goods. The Next.js client lives in `web` and the modular Express API lives in `api`, following the architecture and BetterAuth/SSLCommerz conventions from `railway-express-tickets`.
 
+## Project links
+
+- Repository — [Bechedaw on GitHub](https://github.com/KawsarCodes404/bechedaw-marketplace)
+- Live site — production URL not yet documented. Local development opens at [localhost:3000](http://localhost:3000).
+
+## Local demonstration accounts
+
+Run the seed command with `--with-users` as shown below. The local accounts are listed here for demonstration.
+
+| Role | Email | Local password setting |
+| --- | --- | --- |
+| Admin | `admin@bechedaw.local` | `SEED_ADMIN_PASSWORD` |
+| Seller | `seller@bechedaw.local` | `SEED_SELLER_PASSWORD` |
+| Buyer | `buyer@bechedaw.local` | `SEED_BUYER_PASSWORD` |
+
+Set demonstration passwords in your local environment before seeding. Keep local values out of version control. Existing seeded accounts retain their original passwords.
+
+## Technology
+
+- Client — Next.js App Router, React, TypeScript, Tailwind CSS, Motion, Lucide React and jsPDF.
+- API — Express, TypeScript, MongoDB Node.js driver, Better Auth, SSLCommerz and Google Gen AI SDK.
+- Development — npm, tsx and the TypeScript compiler.
+
 ## Run locally
 
 Use Node.js 22 or newer. Install dependencies in both folders:
@@ -40,6 +63,8 @@ Open [http://localhost:3000](http://localhost:3000). The API listens on port 500
 - **Reviews & reports**: buyers submit one review per delivered order; signed-in users can report listings; admins moderate reviews and reports.
 - **Persistent role-based dashboards**: `/dashboard/user`, `/dashboard/seller`, and `/dashboard/admin` backed by live MongoDB aggregations and CRUD APIs.
 - **Storefront, wishlist & assistant**: responsive home, browse, filters, sorting, pagination, listing detail pages with reviews, persistent account wishlist (with local fallback for guests), FAQ page (`/faq`), and floating Gemini shopping assistant with catalog fallback.
+- **Marketplace presentation**: Motion-powered hero and card interactions, responsive dashboard charts, recent activity, and testimonials drawn from actual reviews when available.
+- **Listing and order tools**: seller listing editing, category editing and visibility controls, order detail timelines, and downloadable PDF receipts for paid orders.
 
 ## Project structure
 
@@ -58,6 +83,10 @@ Open [http://localhost:3000](http://localhost:3000). The API listens on port 500
 - Production deployment URLs (Vercel / host environment variables with live `CLIENT_HOST_URL` and `SERVER_HOST_URL` for SSLCommerz callbacks)
 - Live SSLCommerz credentials (sandbox mode is configured by default)
 - External image upload storage (listings currently accept image URLs)
+- Seller document upload and storage are not implemented.
+- Newsletter signup is a UI preview and does not subscribe addresses.
+- Google social login, real-time messaging, email notifications and price-drop alerts are not implemented.
+- Production payment and deployment behavior require verification on the deployed hosts.
 
 ## Verification
 
