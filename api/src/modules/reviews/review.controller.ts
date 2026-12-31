@@ -8,6 +8,10 @@ const getListingReviews = async (req: Request, res: Response) => {
   res.json({ data: items });
 };
 
+const getTestimonials = async (_req: Request, res: Response) => {
+  res.json({ data: await reviewService.getTestimonials() });
+};
+
 const getMyReviews = async (_req: Request, res: Response) => {
   const user = getSessionUser(res);
   if (!user) {
@@ -67,6 +71,7 @@ const deleteReview = async (req: Request, res: Response) => {
 
 export default {
   getListingReviews,
+  getTestimonials,
   getMyReviews,
   createReview,
   listAllReviews,

@@ -44,6 +44,7 @@ export async function submitReview(user: SessionUserInfo, input: Record<string, 
 export const getListingReviews = reviewRepository.listByListing;
 export const getMyReviews = reviewRepository.listByBuyer;
 export const getAllReviews = reviewRepository.listAll;
+export const getTestimonials = reviewRepository.listTestimonials;
 export const removeReview = reviewRepository.deleteReviewById;
 
 export default {
@@ -51,5 +52,6 @@ export default {
   getListingReviews,
   getMyReviews,
   getAllReviews,
+  getTestimonials,
   removeReview,
 };

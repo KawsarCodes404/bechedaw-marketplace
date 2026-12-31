@@ -17,6 +17,12 @@ export async function listAll() {
   return reviewsCollection.find({}).sort({ createdAt: -1 }).toArray();
 }
 
+export async function listTestimonials() {
+  return reviewsCollection.find({ rating: { $gte: 4 } }, {
+    projection: { listingId: 1, listingTitle: 1, buyerName: 1, rating: 1, comment: 1, createdAt: 1 },
+  }).sort({ createdAt: -1 }).limit(3).toArray();
+}
+
 export async function insertReview(input: Omit<Review, '_id' | 'createdAt'>) {
   const doc: Review = {
     _id: `rev-${randomUUID().slice(0, 8)}`,
@@ -37,6 +43,7 @@ export default {
   listByListing,
   listByBuyer,
   listAll,
+  listTestimonials,
   insertReview,
   deleteReviewById,
 };

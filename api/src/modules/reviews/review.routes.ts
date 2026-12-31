@@ -3,6 +3,7 @@ import { requireAuth, requireRole } from '../../middleware/require-role.js';
 import reviewController from './review.controller.js';
 
 export const reviewRouter = Router();
+reviewRouter.get('/testimonials', reviewController.getTestimonials);
 reviewRouter.get('/listings/:id/reviews', reviewController.getListingReviews);
 reviewRouter.get('/reviews/mine', requireAuth(), reviewController.getMyReviews);
 reviewRouter.post('/reviews', requireAuth(), reviewController.createReview);
