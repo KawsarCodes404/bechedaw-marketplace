@@ -12,5 +12,14 @@ export default async function RoleDashboardPage({
   if (!isRole(role)) notFound();
 
   const user = await requireRole([role]);
-  return <DashboardClient role={role} section={section?.[0]} detail={section?.[1]} action={section?.[2]} userName={user.name} />;
+  return (
+    <DashboardClient
+      role={role}
+      section={section?.[0]}
+      subId={section?.[1]}
+      subAction={section?.[2]}
+      userName={user.name}
+      sellerStatus={user.sellerStatus}
+    />
+  );
 }
