@@ -176,7 +176,11 @@ const updateAdminCategory = async (req: Request, res: Response) => {
 
 const deleteAdminCategory = async (req: Request, res: Response) => {
   const deleted = await catalogService.removeCategory(String(req.params.id || '').trim());
-  if (!deleted) {
+  if (deleted === 'in_use') {
+    sendError(res, 409, 'CATEGORY_IN_USE', 'This category has listings. Hide it instead.');
+    return;
+  }
+  if (deleted === 'not_found') {
     sendError(res, 404, 'NOT_FOUND', 'Category not found.');
     return;
   }

@@ -168,6 +168,12 @@ export async function deleteCategory(id: string) {
   return result.deletedCount === 1;
 }
 
+export async function countCategoryListings(id: string) {
+  const db = getDatabase();
+  if (!db) return seedListings.filter(listing => listing.categoryId === id).length;
+  return db.collection<Listing>('listings').countDocuments({ categoryId: id });
+}
+
 export default {
   listCatalog,
   getListing,
@@ -185,4 +191,5 @@ export default {
   createCategory,
   updateCategory,
   deleteCategory,
+  countCategoryListings,
 };

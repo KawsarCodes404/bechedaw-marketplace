@@ -177,7 +177,8 @@ export async function editCategory(id: string, body: Record<string, unknown>) {
 }
 
 export async function removeCategory(id: string) {
-  return catalogRepository.deleteCategory(id);
+  if (await catalogRepository.countCategoryListings(id)) return 'in_use' as const;
+  return await catalogRepository.deleteCategory(id) ? 'deleted' as const : 'not_found' as const;
 }
 
 export default {
