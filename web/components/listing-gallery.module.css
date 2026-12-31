@@ -1,0 +1,11 @@
+.gallery { min-width: 0; }
+.main, .empty { position: relative; aspect-ratio: 1.05; overflow: hidden; border-radius: 14px; background: #e1ede8; }
+.main img { width: 100%; height: 100%; object-fit: cover; }
+.main button { position: absolute; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 50%; background: white; color: var(--deep); }
+.main button:first-of-type { left: 12px; }.main button:last-of-type { right: 12px; }
+.main span { position: absolute; bottom: 12px; right: 12px; padding: 4px 9px; border-radius: 20px; background: #103f3ad9; color: white; font-size: 12px; }
+.thumbnails { display: flex; gap: 8px; overflow: auto; margin-top: 10px; }
+.thumbnails button { width: 68px; height: 54px; padding: 2px; border: 2px solid transparent; border-radius: 8px; background: transparent; flex: none; }
+.thumbnails button[aria-pressed=true] { border-color: var(--green); }
+.thumbnails img { width: 100%; height: 100%; object-fit: cover; border-radius: 4px; }
+.empty { display: grid; place-items: center; color: var(--muted); }

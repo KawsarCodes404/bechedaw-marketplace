@@ -42,6 +42,7 @@ import {
   type Testimonial,
 } from '../lib/api';
 import { Location } from './site';
+import { ListingGallery } from './listing-gallery';
 
 const icons: Record<string, typeof Headphones> = {
   electronics: Headphones,
@@ -595,9 +596,7 @@ export function Detail({ id }: { id: string }) {
       ) : (
         <>
           <div className="detail">
-            <div className="detail-photo">
-              <img src={item.images[0]} alt={item.title} />
-            </div>
+            <ListingGallery key={item._id} images={item.images} title={item.title}/>
             <div className="detail-copy">
               <span className="detail-category">
                 {item.categoryId} · {conditionLabel(item.condition)}
