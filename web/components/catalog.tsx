@@ -524,17 +524,17 @@ export function Browse() {
             </div>
           )}
           {!loading && catalog && catalog.pages > 1 && (
-            <div className="pagination">
+            <nav className="pagination" aria-label="Listings pagination">
               <button disabled={catalog.page <= 1} onClick={() => changePage(catalog.page - 1)}>
                 <ChevronLeft size={17} /> Previous
               </button>
-              <span>
+              <span aria-live="polite">
                 Page {catalog.page} of {catalog.pages}
               </span>
               <button disabled={catalog.page >= catalog.pages} onClick={() => changePage(catalog.page + 1)}>
                 Next <ChevronRight size={17} />
               </button>
-            </div>
+            </nav>
           )}
         </section>
       </div>
